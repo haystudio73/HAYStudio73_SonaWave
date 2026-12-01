@@ -65,6 +65,9 @@ import {
   getAutoSave,
   hasAutoSave,
   clearAutoSave,
+  getInitialAutoSaveEnabled,
+  setAutoSaveEnabledPreference,
+  shouldAutoLoadOnStartup,
 } from './utils/projectStorage';
 import { Language, getSavedLanguage, saveLanguage, TRANSLATIONS } from './utils/i18n';
 import {
@@ -123,13 +126,21 @@ export function App() {
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('9:16');
   const [visualizer, setVisualizer] = useState<VisualizerConfig>(DEFAULT_VISUALIZER);
   const [lyricsConfig, setLyricsConfig] = useState<LyricsConfig>(DEFAULT_LYRICS);
-  const [playlist, setPlaylist] = useState<PlaylistConfig>(() => getSavedPlaylist());
+  const [playlist, setPlaylist] = useState<PlaylistConfig>(() => {
+    const canAutoLoad = shouldAutoLoadOnStartup(getInitialAutoSaveEnabled());
+    if (!canAutoLoad) {
+      return {
+        ...DEFAULT_PLAYLIST_CONFIG,
+        tracks: ensureUniqueTrackIds(DEFAULT_PLAYLIST_CONFIG.tracks),
+      };
+    }
+    return getSavedPlaylist();
+  });
   const playlistRef = useRef<PlaylistConfig>(playlist);
   playlistRef.current = playlist;
 
   const [lyricsData, setLyricsData] = useState<LyricLine[]>(() => {
-    const savedPl = getSavedPlaylist();
-    const curTrack = savedPl.tracks[savedPl.currentIndex];
+    const curTrack = playlist.tracks[playlist.currentIndex];
     if (curTrack?.lyrics && curTrack.lyrics.length > 0) {
       return curTrack.lyrics;
     }
@@ -139,23 +150,21 @@ export function App() {
   const [defaultBackground, setDefaultBackground] = useState<BackgroundConfig>(DEFAULT_BACKGROUND);
 
   const [background, setBackground] = useState<BackgroundConfig>(() => {
-    const savedPl = getSavedPlaylist();
-    const curTrack = savedPl.tracks[savedPl.currentIndex];
+    const curTrack = playlist.tracks[playlist.currentIndex];
     return curTrack?.background || DEFAULT_BACKGROUND;
   });
   const [particles, setParticles] = useState<ParticleConfig>(DEFAULT_PARTICLES);
   const [filmLight, setFilmLight] = useState<FilmLightConfig>(DEFAULT_FILM_LIGHT);
   const [colorGrading, setColorGrading] = useState<ColorGradingConfig>(DEFAULT_COLOR_GRADING);
   const [track, setTrack] = useState<TrackMetadata>(() => {
-    const savedPl = getSavedPlaylist();
-    const curTrack = savedPl.tracks[savedPl.currentIndex];
+    const curTrack = playlist.tracks[playlist.currentIndex];
     const initialTitle = curTrack?.title || DEFAULT_PLAYLIST_CONFIG.tracks[0]?.title || 'Neon Synthwave Dream';
-    const isMultiTrack = savedPl.tracks && savedPl.tracks.length > 1;
+    const isMultiTrack = playlist.tracks && playlist.tracks.length > 1;
     return {
       ...DEFAULT_TRACK,
       currentPlayingTrackTitle: initialTitle,
       showTrackTitle: isMultiTrack ? true : false,
-      playlistTracksCount: savedPl.tracks ? savedPl.tracks.length : 1,
+      playlistTracksCount: playlist.tracks ? playlist.tracks.length : 1,
     };
   });
   const [textBoxes, setTextBoxes] = useState<TextBoxItem[]>(DEFAULT_TEXT_BOXES);
@@ -295,11 +304,6 @@ export function App() {
     saveLanguage(newLang);
   };
 
-  // Persist playlist changes
-  useEffect(() => {
-    savePlaylist(playlist);
-  }, [playlist]);
-
   // Auto-sync tracklist text boxes whenever playlist currentIndex or tracks change
   useEffect(() => {
     setTextBoxes((prevBoxes) => {
@@ -428,23 +432,32 @@ export function App() {
     }
   }, [highPerformanceRender]);
 
-  // Auto-Save background toggle state (Default: enabled, persists to localStorage)
-  const [autoSaveEnabled, setAutoSaveEnabled] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem('sonawave_autosave_enabled');
-      return saved === null ? true : saved === 'true';
-    } catch {
-      return true;
-    }
-  });
+  // Auto-Save background toggle state (Defaults to OFF on local installs, ON on hosted web; toggleable in Settings)
+  const [autoSaveEnabled, setAutoSaveEnabled] = useState<boolean>(() => getInitialAutoSaveEnabled());
+  const hasAutoSaveMountedRef = useRef(false);
+  const hideSavedIndicatorTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    try {
-      localStorage.setItem('sonawave_autosave_enabled', String(autoSaveEnabled));
-    } catch {
-      // ignore
+    setAutoSaveEnabledPreference(autoSaveEnabled);
+    if (!autoSaveEnabled) {
+      setHasSavedIndicator(false);
+      if (hideSavedIndicatorTimerRef.current !== null) {
+        window.clearTimeout(hideSavedIndicatorTimerRef.current);
+        hideSavedIndicatorTimerRef.current = null;
+      }
     }
   }, [autoSaveEnabled]);
+
+  // Persist playlist changes only when Auto-Save is enabled (skip initial mount)
+  const hasPlaylistMountedRef = useRef(false);
+  useEffect(() => {
+    if (!hasPlaylistMountedRef.current) {
+      hasPlaylistMountedRef.current = true;
+      return;
+    }
+    if (!autoSaveEnabled) return;
+    savePlaylist(playlist);
+  }, [playlist, autoSaveEnabled]);
 
   // Hardware Acceleration (GPU/CPU) State & Diagnostics
   const [hardwareConfig, setHardwareConfig] = useState<HardwareAccelerationConfig>(getSavedHardwareConfig);
@@ -561,11 +574,15 @@ export function App() {
     }
   }, [masterEqConfig]);
 
-  // Auto-Save Effect (Debounced 800ms)
+  // Auto-Save Effect (Debounced 800ms, skips initial mount to avoid unwanted writes on startup)
   useEffect(() => {
+    if (!hasAutoSaveMountedRef.current) {
+      hasAutoSaveMountedRef.current = true;
+      return;
+    }
     if (!autoSaveEnabled) return;
 
-    const timer = setTimeout(() => {
+    const timer = window.setTimeout(() => {
       saveAutoSave({
         aspectRatio,
         visualizer,
@@ -585,11 +602,18 @@ export function App() {
         sampleAudioType,
       });
       setHasSavedIndicator(true);
-      const hideTimer = setTimeout(() => setHasSavedIndicator(false), 2000);
-      return () => clearTimeout(hideTimer);
+      if (hideSavedIndicatorTimerRef.current !== null) {
+        window.clearTimeout(hideSavedIndicatorTimerRef.current);
+      }
+      hideSavedIndicatorTimerRef.current = window.setTimeout(() => {
+        setHasSavedIndicator(false);
+        hideSavedIndicatorTimerRef.current = null;
+      }, 2000);
     }, 800);
 
-    return () => clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, [
     autoSaveEnabled,
     aspectRatio,
@@ -628,8 +652,10 @@ export function App() {
     rendererRef.current = new VisualizerRenderer();
     exporterRef.current = new VideoExporter();
 
-    // Check if auto-save session exists on startup
-    const autoSaved = getAutoSave();
+    // Prevent auto-load on local installations or when Auto-Save is disabled
+    const allowAutoLoad = shouldAutoLoadOnStartup(getInitialAutoSaveEnabled());
+    const autoSaved = allowAutoLoad ? getAutoSave() : null;
+
     if (autoSaved && autoSaved.visualizer) {
       setAspectRatio(autoSaved.aspectRatio || '9:16');
       setVisualizer(autoSaved.visualizer);
@@ -668,6 +694,9 @@ export function App() {
     }
 
     return () => {
+      if (hideSavedIndicatorTimerRef.current !== null) {
+        window.clearTimeout(hideSavedIndicatorTimerRef.current);
+      }
       audioEngineRef.current?.dispose();
     };
   }, []);

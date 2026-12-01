@@ -3,6 +3,7 @@ import { Language, getTranslation, setSavedLanguage, SUPPORTED_LANGUAGES } from 
 import { MasterEQConfig, AspectRatio, HardwareAccelerationConfig, HardwareInfo, HardwareAccelerationMode } from '../types';
 import { DEFAULT_MASTER_EQ } from '../utils/presets';
 import { DEFAULT_HARDWARE_CONFIG } from '../utils/hardwareAcceleration';
+import { isLocalRuntime } from '../utils/projectStorage';
 import { 
   Settings, 
   Globe, 
@@ -71,6 +72,7 @@ export const GlobalSettingsModal: React.FC<GlobalSettingsModalProps> = ({
 }) => {
   const t = getTranslation(language);
   const safeEq = masterEqConfig || DEFAULT_MASTER_EQ;
+  const isLocal = isLocalRuntime();
 
   if (!isOpen) return null;
 
@@ -511,41 +513,57 @@ export const GlobalSettingsModal: React.FC<GlobalSettingsModalProps> = ({
             </div>
 
             {/* Auto-save Status & Interactive Turn On/Off Toggle */}
-            <div 
-              onClick={() => {
-                if (onToggleAutoSave) {
-                  onToggleAutoSave(!autoSaveEnabled);
-                }
-              }}
-              className="p-3 rounded-xl bg-neutral-950/70 border border-neutral-800/80 hover:border-neutral-700 flex items-center justify-between gap-3 cursor-pointer transition-colors"
-            >
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <HardDrive className={`w-3.5 h-3.5 transition-colors ${autoSaveEnabled ? 'text-emerald-400' : 'text-neutral-500'}`} />
-                  <span className="text-xs font-semibold text-neutral-200">
-                    {t.autoSaveEnabled}
+            <div className="p-3 rounded-xl bg-neutral-950/70 border border-neutral-800/80 hover:border-neutral-700 transition-colors space-y-2">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={autoSaveEnabled}
+                onClick={() => {
+                  if (onToggleAutoSave) {
+                    onToggleAutoSave(!autoSaveEnabled);
+                  }
+                }}
+                className="w-full text-left flex items-center justify-between gap-3 cursor-pointer"
+              >
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <HardDrive className={`w-3.5 h-3.5 transition-colors ${autoSaveEnabled ? 'text-emerald-400' : 'text-neutral-500'}`} />
+                    <span className="text-xs font-semibold text-neutral-200">
+                      {t.autoSaveEnabled}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-neutral-400 leading-tight">
+                    {t.autoSaveDesc}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border transition-colors ${
+                    autoSaveEnabled 
+                      ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' 
+                      : 'text-neutral-500 bg-neutral-800/50 border-neutral-700/50'
+                  }`}>
+                    {autoSaveEnabled ? t.autoSaveActive : t.autoSaveDisabled}
+                  </span>
+                  <div className={`w-9 h-5 flex items-center rounded-full p-0.5 transition-colors ${
+                    autoSaveEnabled ? 'bg-emerald-600' : 'bg-neutral-800'
+                  }`}>
+                    <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${
+                      autoSaveEnabled ? 'translate-x-4' : 'translate-x-0'
+                    }`} />
+                  </div>
+                </div>
+              </button>
+
+              {isLocal && (
+                <div className="pt-2 border-t border-neutral-900 flex items-center gap-1.5 text-[10px] text-cyan-300/90">
+                  <ShieldCheck className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                  <span>
+                    {language === 'vi'
+                      ? 'Chế độ Local: Đã tự động ngăn chặn Auto-Load khi mở ứng dụng để tránh tải lại trang; bạn vẫn có thể mở lại dự án thủ công trong mục Dự Án.'
+                      : 'Local Mode: Startup Auto-Load is disabled to keep local sessions clean and prevent page reloads; you can still restore projects manually in Projects.'}
                   </span>
                 </div>
-                <p className="text-[10px] text-neutral-400 leading-tight">
-                  {t.autoSaveDesc}
-                </p>
-              </div>
-              <div className="flex items-center gap-2.5 shrink-0">
-                <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border transition-colors ${
-                  autoSaveEnabled 
-                    ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' 
-                    : 'text-neutral-500 bg-neutral-800/50 border-neutral-700/50'
-                }`}>
-                  {autoSaveEnabled ? t.autoSaveActive : t.autoSaveDisabled}
-                </span>
-                <div className={`w-9 h-5 flex items-center rounded-full p-0.5 transition-colors ${
-                  autoSaveEnabled ? 'bg-emerald-600' : 'bg-neutral-800'
-                }`}>
-                  <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${
-                    autoSaveEnabled ? 'translate-x-4' : 'translate-x-0'
-                  }`} />
-                </div>
-              </div>
+              )}
             </div>
 
             {/* Studio Watermark & Bottom Credit Badge ("🔥 Visualizer by HAY Studio73") */}

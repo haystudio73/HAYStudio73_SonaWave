@@ -56,6 +56,67 @@ export interface SavedProject {
 
 const STORAGE_KEY_PROJECTS = 'sonawave_saved_projects_v1';
 const STORAGE_KEY_AUTOSAVE = 'sonawave_autosave_project_v1';
+export const STORAGE_KEY_AUTOSAVE_ENABLED = 'sonawave_autosave_enabled';
+
+/**
+ * Detect whether the app is running in a local environment (localhost, 127.0.0.1, LAN IP, .local, file://).
+ * Used to disable automatic startup auto-load on local installations and keep local dev sessions clean.
+ */
+export function isLocalRuntime(): boolean {
+  if (typeof window === 'undefined') return false;
+  const hostname = (window.location.hostname || '').toLowerCase();
+  const protocol = window.location.protocol || '';
+  if (
+    protocol === 'file:' ||
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname === '0.0.0.0' ||
+    hostname === '::1' ||
+    hostname === '[::1]' ||
+    hostname.endsWith('.local') ||
+    hostname.startsWith('192.168.') ||
+    hostname.startsWith('10.') ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(hostname)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Read saved Auto-Save on/off preference.
+ * Defaults to OFF on local installations (can be toggled ON/OFF in Settings) and ON on hosted deployments.
+ */
+export function getInitialAutoSaveEnabled(): boolean {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY_AUTOSAVE_ENABLED);
+    if (saved === 'true') return true;
+    if (saved === 'false') return false;
+  } catch {
+    // ignore storage errors
+  }
+  return !isLocalRuntime();
+}
+
+/**
+ * Persist Auto-Save on/off preference to localStorage.
+ */
+export function setAutoSaveEnabledPreference(enabled: boolean): void {
+  try {
+    localStorage.setItem(STORAGE_KEY_AUTOSAVE_ENABLED, String(enabled));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/**
+ * Determine whether the app is allowed to auto-load saved session data on startup.
+ * Always returns false on local installations to prevent unwanted auto-load / reload loops.
+ */
+export function shouldAutoLoadOnStartup(autoSaveEnabled: boolean): boolean {
+  if (isLocalRuntime()) return false;
+  return autoSaveEnabled;
+}
 
 /**
  * Get all saved projects from localStorage
@@ -173,10 +234,39 @@ export function saveAutoSave(
   state: Omit<SavedProject, 'id' | 'name' | 'createdAt' | 'updatedAt'>
 ): void {
   try {
-    const safeTrack = state.track ? { ...DEFAULT_TRACK, ...state.track } : DEFAULT_TRACK;
+    const stripBlob = (url?: string): string =>
+      url && url.startsWith('blob:') ? '' : url || '';
+
+    const rawTrack = state.track ? { ...DEFAULT_TRACK, ...state.track } : DEFAULT_TRACK;
+    const safeTrack: TrackMetadata = {
+      ...rawTrack,
+      coverUrl: stripBlob(rawTrack.coverUrl) || DEFAULT_TRACK.coverUrl,
+      logoUrl: stripBlob(rawTrack.logoUrl),
+    };
+
+    const rawBg = state.background ? { ...DEFAULT_BACKGROUND, ...state.background } : DEFAULT_BACKGROUND;
+    const safeBackground: BackgroundConfig = {
+      ...rawBg,
+      url: stripBlob(rawBg.url) || DEFAULT_BACKGROUND.url,
+      videoUrl: stripBlob(rawBg.videoUrl),
+      slides: Array.isArray(rawBg.slides)
+        ? rawBg.slides.map((slide) => ({
+            ...slide,
+            url: stripBlob(slide.url),
+            videoUrl: stripBlob(slide.videoUrl),
+          }))
+        : rawBg.slides,
+    };
+
+    const safeOverlayLayers = Array.isArray(state.overlayLayers)
+      ? state.overlayLayers.filter((l) => l && l.url && !l.url.startsWith('blob:'))
+      : state.overlayLayers;
+
     const autoSaveData: SavedProject = {
       ...state,
       track: safeTrack,
+      background: safeBackground,
+      overlayLayers: safeOverlayLayers,
       id: 'autosave_session',
       name: `Tự động lưu (${safeTrack.title || 'Dự án'})`,
       createdAt: Date.now(),

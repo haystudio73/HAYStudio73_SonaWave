@@ -165,7 +165,15 @@ async function startServer(): Promise<void> {
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        watch:
+          process.env.DISABLE_HMR === 'true'
+            ? null
+            : {
+                ignored: ['**/data/**', '**/*.sqlite*', '**/*.db*'],
+              },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);

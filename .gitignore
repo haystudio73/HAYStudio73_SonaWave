@@ -6,3 +6,5 @@ coverage/
 *.log
 .env*
 !.env.example
+/data/*.sqlite-wal
+/data/*.sqlite-shm
