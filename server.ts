@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import type { Request, Response } from 'express';
-import { getUsageStats, recordVisit, recordExport } from './api/_statsDb';
+import { getUsageStats, recordVisit, recordExport } from './api/_statsDb.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { recordVisit } from '../_statsDb';
+import { recordVisit } from '../_statsDb.js';
 
 type ApiRequest = IncomingMessage & { method?: string; body?: unknown };
 type ApiResponse = ServerResponse;

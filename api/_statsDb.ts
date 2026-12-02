@@ -13,7 +13,7 @@ export interface UsageStatsPayload {
   };
   lastVisitAt: string | null;
   lastExportAt: string | null;
-  storageMode: 'turso' | 'local-sqlite' | 'tmp-sqlite';
+  storageMode: 'turso' | 'local-sqlite' | 'tmp-sqlite' | 'tmp-json';
 }
 
 const VALID_FORMATS = new Set(['mp4', 'mov', 'webm']);
@@ -186,7 +186,10 @@ function resolveLocalDbPath(): { dbPath: string; mode: 'local-sqlite' | 'tmp-sql
   return { dbPath: tmpDbPath, mode: 'tmp-sqlite' };
 }
 
-async function getLocalSqliteDb(): Promise<{ db: SyncDbLike; mode: 'local-sqlite' | 'tmp-sqlite' }> {
+async function getLocalSqliteDb(): Promise<{
+  db: SyncDbLike | null;
+  mode: 'local-sqlite' | 'tmp-sqlite' | 'tmp-json';
+}> {
   if (localDbInstance) {
     return { db: localDbInstance, mode: localStorageMode };
   }
@@ -194,7 +197,7 @@ async function getLocalSqliteDb(): Promise<{ db: SyncDbLike; mode: 'local-sqlite
   const { dbPath, mode } = resolveLocalDbPath();
   localStorageMode = mode;
 
-  let db: SyncDbLike;
+  let db: SyncDbLike | null = null;
   try {
     const BetterSqlite3 = (await import('better-sqlite3')).default;
     const betterDb = new BetterSqlite3(dbPath);
@@ -202,11 +205,19 @@ async function getLocalSqliteDb(): Promise<{ db: SyncDbLike; mode: 'local-sqlite
     betterDb.pragma('busy_timeout = 5000');
     db = betterDb as unknown as SyncDbLike;
   } catch {
-    // Fallback to Node 22 built-in node:sqlite if native better-sqlite3 binary is unavailable
-    const nodeSqlite = await import('node:sqlite');
-    const syncDb = new nodeSqlite.DatabaseSync(dbPath);
-    syncDb.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
-    db = syncDb as unknown as SyncDbLike;
+    try {
+      // Fallback to Node 22 built-in node:sqlite if native better-sqlite3 binary is unavailable
+      const nodeSqlite = await import('node:sqlite');
+      const syncDb = new nodeSqlite.DatabaseSync(dbPath);
+      syncDb.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
+      db = syncDb as unknown as SyncDbLike;
+    } catch {
+      db = null;
+    }
+  }
+
+  if (!db) {
+    return { db: null, mode: 'tmp-json' };
   }
 
   db.exec(`
@@ -265,6 +276,49 @@ function readLocalStats(db: SyncDbLike, mode: 'local-sqlite' | 'tmp-sqlite'): Us
   };
 }
 
+// --- Mode 3: Emergency /tmp JSON fallback (if neither Turso nor SQLite driver is available) ---
+
+const TMP_JSON_PATH = path.join(os.tmpdir(), 'usage_stats_fallback.json');
+
+function readTmpJsonStats(): UsageStatsPayload {
+  try {
+    if (fs.existsSync(TMP_JSON_PATH)) {
+      const parsed = JSON.parse(fs.readFileSync(TMP_JSON_PATH, 'utf8')) as Partial<UsageStatsPayload>;
+      return {
+        visitCount: Number(parsed.visitCount ?? 0),
+        exportCount: Number(parsed.exportCount ?? 0),
+        formatCounts: {
+          mp4: Number(parsed.formatCounts?.mp4 ?? 0),
+          mov: Number(parsed.formatCounts?.mov ?? 0),
+          webm: Number(parsed.formatCounts?.webm ?? 0),
+        },
+        lastVisitAt: typeof parsed.lastVisitAt === 'string' ? parsed.lastVisitAt : null,
+        lastExportAt: typeof parsed.lastExportAt === 'string' ? parsed.lastExportAt : null,
+        storageMode: 'tmp-json',
+      };
+    }
+  } catch {
+    // Ignore malformed file and start fresh
+  }
+  return {
+    visitCount: 0,
+    exportCount: 0,
+    formatCounts: { mp4: 0, mov: 0, webm: 0 },
+    lastVisitAt: null,
+    lastExportAt: null,
+    storageMode: 'tmp-json',
+  };
+}
+
+function writeTmpJsonStats(stats: UsageStatsPayload): UsageStatsPayload {
+  try {
+    fs.writeFileSync(TMP_JSON_PATH, JSON.stringify(stats), 'utf8');
+  } catch {
+    // Non-fatal in read-only edge cases
+  }
+  return stats;
+}
+
 // --- Public API ---
 
 export async function getUsageStats(): Promise<UsageStatsPayload> {
@@ -274,6 +328,9 @@ export async function getUsageStats(): Promise<UsageStatsPayload> {
   }
 
   const { db, mode } = await getLocalSqliteDb();
+  if (!db || mode === 'tmp-json') {
+    return readTmpJsonStats();
+  }
   return readLocalStats(db, mode);
 }
 
@@ -302,6 +359,12 @@ export async function recordVisit(): Promise<UsageStatsPayload> {
   }
 
   const { db, mode } = await getLocalSqliteDb();
+  if (!db || mode === 'tmp-json') {
+    const current = readTmpJsonStats();
+    current.visitCount += 1;
+    current.lastVisitAt = new Date().toISOString();
+    return writeTmpJsonStats(current);
+  }
   db.prepare(
     `INSERT INTO usage_counters (key, value, updated_at)
      VALUES (?, 1, datetime('now'))
@@ -359,6 +422,15 @@ export async function recordExport(
   }
 
   const { db, mode } = await getLocalSqliteDb();
+  if (!db || mode === 'tmp-json') {
+    const current = readTmpJsonStats();
+    current.exportCount += 1;
+    if (validFormat) {
+      current.formatCounts[validFormat] += 1;
+    }
+    current.lastExportAt = new Date().toISOString();
+    return writeTmpJsonStats(current);
+  }
   const incStmt = db.prepare(
     `INSERT INTO usage_counters (key, value, updated_at)
      VALUES (?, 1, datetime('now'))
