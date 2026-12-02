@@ -28,7 +28,7 @@ import {
   Flame
 } from 'lucide-react';
 import { formatTime } from '../utils/lyricsParser';
-import { LottieItem, TrackMetadata, VisualizerConfig } from '../types';
+import { LottieItem, TrackMetadata, VisualizerConfig, LyricsConfig } from '../types';
 
 interface CanvasStageProps {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
@@ -75,6 +75,9 @@ interface CanvasStageProps {
   onUpdateTrack?: (partial: Partial<TrackMetadata>) => void;
   visualizer?: VisualizerConfig;
   onUpdateVisualizer?: (partial: Partial<VisualizerConfig>) => void;
+  lyricsConfig?: LyricsConfig;
+  onUpdateLyricsConfig?: (partial: Partial<LyricsConfig>) => void;
+  onUploadLyricsFile?: (file: File) => void;
   activeTab?: string;
 }
 
@@ -123,14 +126,20 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
   onUpdateTrack,
   visualizer,
   onUpdateVisualizer,
+  lyricsConfig,
+  onUpdateLyricsConfig,
+  onUploadLyricsFile,
   activeTab,
 }) => {
   const t = TRANSLATIONS[language] || TRANSLATIONS['vi'];
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasViewportRef = useRef<HTMLDivElement>(null);
   const [isDraggingLottie, setIsDraggingLottie] = useState(false);
-  const [activeDragElement, setActiveDragElement] = useState<'lottie' | 'badge' | 'logo' | 'visualizer' | 'track-details' | 'track-title' | null>(null);
+  const [activeDragElement, setActiveDragElement] = useState<
+    'lottie' | 'badge' | 'logo' | 'visualizer' | 'track-details' | 'track-title' | 'lyrics' | 'lyrics-duo-1' | 'lyrics-duo-2' | null
+  >(null);
   const [showDirectDragOverlays, setShowDirectDragOverlays] = useState(true);
+  const [isDraggingLyricsFile, setIsDraggingLyricsFile] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -316,7 +325,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
   useEffect(() => {
     if (!activeDragElement) return;
 
-    const handleMouseMove = (e: MouseEvent) => {
+    const handlePointerMove = (e: MouseEvent | PointerEvent) => {
       if (!canvasViewportRef.current) return;
       const rect = canvasViewportRef.current.getBoundingClientRect();
       const xPx = e.clientX - rect.left;
@@ -358,21 +367,69 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
           positionX: roundedX,
           positionY: roundedY,
         });
+      } else if (activeDragElement === 'lyrics' && onUpdateLyricsConfig) {
+        onUpdateLyricsConfig({
+          positionX: roundedX,
+          positionY: roundedY,
+        });
+      } else if (activeDragElement === 'lyrics-duo-1' && onUpdateLyricsConfig) {
+        onUpdateLyricsConfig({
+          duoLine1X: roundedX,
+          duoLine1Y: roundedY,
+        });
+      } else if (activeDragElement === 'lyrics-duo-2' && onUpdateLyricsConfig) {
+        onUpdateLyricsConfig({
+          duoLine2X: roundedX,
+          duoLine2Y: roundedY,
+        });
       }
     };
 
-    const handleMouseUp = () => {
+    const handlePointerUp = () => {
       setActiveDragElement(null);
       setIsDraggingLottie(false);
     };
 
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('mousemove', handlePointerMove);
+    window.addEventListener('mouseup', handlePointerUp);
     return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('mousemove', handlePointerMove);
+      window.removeEventListener('mouseup', handlePointerUp);
     };
-  }, [activeDragElement, selectedLottie, onUpdateLottie, onUpdateTrack, onUpdateVisualizer]);
+  }, [activeDragElement, selectedLottie, onUpdateLottie, onUpdateTrack, onUpdateVisualizer, onUpdateLyricsConfig]);
+
+  const handleStageDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!onUploadLyricsFile) return;
+    if (e.dataTransfer.types.includes('Files')) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      if (!isDraggingLyricsFile) setIsDraggingLyricsFile(true);
+    }
+  };
+
+  const handleStageDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+    setIsDraggingLyricsFile(false);
+  };
+
+  const handleStageDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDraggingLyricsFile(false);
+    const files: File[] = e.dataTransfer.files ? Array.from(e.dataTransfer.files) : [];
+    const lyricsFile = files.find((f) => /\.(srt|lrc|txt)$/i.test(f.name));
+    if (lyricsFile && onUploadLyricsFile) {
+      onUploadLyricsFile(lyricsFile);
+      return;
+    }
+    const audioFile = files.find((f) => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|flac|aac)$/i.test(f.name));
+    if (audioFile) {
+      onUploadAudioFile(audioFile);
+    }
+  };
 
   return (
     <div 
@@ -433,12 +490,29 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
       <div className="w-full flex-1 flex items-center justify-center relative min-h-0">
         <div
           ref={canvasViewportRef}
-          className={`relative rounded-2xl overflow-hidden shadow-2xl shadow-black/90 border border-neutral-800 transition-all duration-300 ${getAspectRatioClasses()}`}
+          onDragOver={handleStageDragOver}
+          onDragLeave={handleStageDragLeave}
+          onDrop={handleStageDrop}
+          className={`relative rounded-2xl overflow-hidden shadow-2xl shadow-black/90 border transition-all duration-300 ${
+            isDraggingLyricsFile ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-neutral-800'
+          } ${getAspectRatioClasses()}`}
         >
           <canvas
             ref={canvasRef}
             className="w-full h-full object-contain block bg-neutral-950"
           />
+
+          {isDraggingLyricsFile && (
+            <div className="absolute inset-0 z-40 bg-emerald-950/75 backdrop-blur-sm border-2 border-dashed border-emerald-400 rounded-2xl flex flex-col items-center justify-center gap-2 pointer-events-none p-4 text-center">
+              <Upload className="w-8 h-8 text-emerald-300 animate-bounce" />
+              <p className="text-sm font-bold text-white">
+                {language === 'vi' ? 'Thả file .SRT / .LRC hoặc Nhạc vào đây' : 'Drop .SRT / .LRC Lyrics or Audio file here'}
+              </p>
+              <p className="text-[11px] text-emerald-200">
+                {language === 'vi' ? 'Tự động nạp lời bài hát đồng bộ lên video' : 'Automatically loads synchronized lyrics onto video'}
+              </p>
+            </div>
+          )}
 
           {/* Quick Fullscreen Button in top left corner of canvas */}
           <button
@@ -635,6 +709,111 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
                 <span className="text-purple-400">X:{Math.round(visualizer.positionX !== undefined ? visualizer.positionX : 50)}% Y:{Math.round(visualizer.positionY !== undefined ? visualizer.positionY : 72)}%</span>
               </div>
             </div>
+          )}
+
+          {/* 5. Direct Drag Handle for Lyrics (Standard or Karaoke Duo Line 1 & Line 2) */}
+          {showDirectDragOverlays && lyricsConfig && lyricsConfig.enabled && onUpdateLyricsConfig && (
+            lyricsConfig.style === 'karaoke-duo' ? (
+              <>
+                {/* Duo Line 1 Drag Handle */}
+                <div
+                  style={{
+                    left: `${lyricsConfig.duoLine1X !== undefined ? lyricsConfig.duoLine1X : (lyricsConfig.positionX !== undefined ? lyricsConfig.positionX : 50)}%`,
+                    top: `${lyricsConfig.duoLine1Y !== undefined ? lyricsConfig.duoLine1Y : 76}%`,
+                    width: '230px',
+                    height: '38px',
+                    transform: 'translate(-50%, -50%)',
+                    touchAction: 'none',
+                  }}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    setActiveDragElement('lyrics-duo-1');
+                  }}
+                  className={`absolute border-2 border-dashed rounded-xl transition-all cursor-grab active:cursor-grabbing z-20 group pointer-events-auto select-none ${
+                    activeDragElement === 'lyrics-duo-1'
+                      ? 'border-emerald-400 bg-emerald-950/35 shadow-lg shadow-emerald-500/40 ring-2 ring-emerald-400/50'
+                      : 'border-emerald-500/65 hover:border-emerald-400 bg-emerald-950/15 hover:bg-emerald-950/25'
+                  }`}
+                >
+                  <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity rounded-xl bg-emerald-950/40 backdrop-blur-[1px]">
+                    <div className="p-1 rounded-md bg-emerald-600 text-white shadow">
+                      <Move className="w-3 h-3" />
+                    </div>
+                  </div>
+                  <div className="absolute -top-6 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-neutral-900/95 border border-emerald-500/60 text-[10px] text-emerald-200 whitespace-nowrap shadow pointer-events-none flex items-center gap-1 font-mono">
+                    <span>{language === 'vi' ? 'Lời Dòng 1' : 'Lyrics Line 1'}</span>
+                    <span className="text-emerald-400">
+                      X:{Math.round(lyricsConfig.duoLine1X !== undefined ? lyricsConfig.duoLine1X : (lyricsConfig.positionX !== undefined ? lyricsConfig.positionX : 50))}% Y:{Math.round(lyricsConfig.duoLine1Y !== undefined ? lyricsConfig.duoLine1Y : 76)}%
+                    </span>
+                  </div>
+                </div>
+
+                {/* Duo Line 2 Drag Handle */}
+                <div
+                  style={{
+                    left: `${lyricsConfig.duoLine2X !== undefined ? lyricsConfig.duoLine2X : (lyricsConfig.positionX !== undefined ? lyricsConfig.positionX : 50)}%`,
+                    top: `${lyricsConfig.duoLine2Y !== undefined ? lyricsConfig.duoLine2Y : (lyricsConfig.duoLine1Y !== undefined ? Math.min(100, lyricsConfig.duoLine1Y + 9) : 85)}%`,
+                    width: '230px',
+                    height: '38px',
+                    transform: 'translate(-50%, -50%)',
+                    touchAction: 'none',
+                  }}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    setActiveDragElement('lyrics-duo-2');
+                  }}
+                  className={`absolute border-2 border-dashed rounded-xl transition-all cursor-grab active:cursor-grabbing z-20 group pointer-events-auto select-none ${
+                    activeDragElement === 'lyrics-duo-2'
+                      ? 'border-teal-400 bg-teal-950/35 shadow-lg shadow-teal-500/40 ring-2 ring-teal-400/50'
+                      : 'border-teal-500/65 hover:border-teal-400 bg-teal-950/15 hover:bg-teal-950/25'
+                  }`}
+                >
+                  <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity rounded-xl bg-teal-950/40 backdrop-blur-[1px]">
+                    <div className="p-1 rounded-md bg-teal-600 text-white shadow">
+                      <Move className="w-3 h-3" />
+                    </div>
+                  </div>
+                  <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-neutral-900/95 border border-teal-500/60 text-[10px] text-teal-200 whitespace-nowrap shadow pointer-events-none flex items-center gap-1 font-mono">
+                    <span>{language === 'vi' ? 'Lời Dòng 2' : 'Lyrics Line 2'}</span>
+                    <span className="text-teal-400">
+                      X:{Math.round(lyricsConfig.duoLine2X !== undefined ? lyricsConfig.duoLine2X : (lyricsConfig.positionX !== undefined ? lyricsConfig.positionX : 50))}% Y:{Math.round(lyricsConfig.duoLine2Y !== undefined ? lyricsConfig.duoLine2Y : (lyricsConfig.duoLine1Y !== undefined ? Math.min(100, lyricsConfig.duoLine1Y + 9) : 85))}%
+                    </span>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div
+                style={{
+                  left: `${lyricsConfig.positionX !== undefined ? lyricsConfig.positionX : 50}%`,
+                  top: `${lyricsConfig.positionY !== undefined ? lyricsConfig.positionY : 82}%`,
+                  width: '250px',
+                  height: '46px',
+                  transform: 'translate(-50%, -50%)',
+                  touchAction: 'none',
+                }}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  setActiveDragElement('lyrics');
+                }}
+                className={`absolute border-2 border-dashed rounded-2xl transition-all cursor-grab active:cursor-grabbing z-20 group pointer-events-auto select-none ${
+                  activeDragElement === 'lyrics'
+                    ? 'border-emerald-400 bg-emerald-950/35 shadow-lg shadow-emerald-500/40 ring-2 ring-emerald-400/50'
+                    : 'border-emerald-500/65 hover:border-emerald-400 bg-emerald-950/15 hover:bg-emerald-950/25'
+                }`}
+              >
+                <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity rounded-2xl bg-emerald-950/40 backdrop-blur-[1px]">
+                  <div className="p-1.5 rounded-lg bg-emerald-600 text-white shadow">
+                    <Move className="w-3.5 h-3.5" />
+                  </div>
+                </div>
+                <div className="absolute -top-7 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-neutral-900/95 border border-emerald-500/60 text-[10px] text-emerald-200 whitespace-nowrap shadow pointer-events-none flex items-center gap-1 font-mono">
+                  <span>{language === 'vi' ? 'Lời Bài Hát (Lyrics)' : 'Lyrics'}</span>
+                  <span className="text-emerald-400">
+                    X:{Math.round(lyricsConfig.positionX !== undefined ? lyricsConfig.positionX : 50)}% Y:{Math.round(lyricsConfig.positionY !== undefined ? lyricsConfig.positionY : 82)}%
+                  </span>
+                </div>
+              </div>
+            )
           )}
 
           {/* Interactive Bounding Box for Moving Selected Lottie */}

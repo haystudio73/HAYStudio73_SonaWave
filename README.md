@@ -754,6 +754,41 @@ bun run clean
 bun run lint
 ```
 
+### 🚀 Hướng Dẫn Sử Dụng SQLite Thống Kê Trên Vercel (`vercel.app`) & Local
+
+Ứng dụng đã được cấu hình sẵn để tính năng thống kê lượt truy cập & lượt xuất video (**Used Statistic Info — SQLite**) hoạt động đồng thời trên cả **Vercel (`vercel.app`)** lẫn máy cá nhân (**Local**):
+
+#### 1. Hỗ Trợ Vercel Serverless Functions
+- Mã nguồn đã tích hợp sẵn các API Serverless của Vercel:
+  - `GET /api/stats` — Lấy tổng số lượt truy cập, tổng số lượt xuất video và số lượng theo từng định dạng (`MP4`, `MOV`, `WEBM`).
+  - `POST /api/stats/visit` — Ghi nhận lượt truy cập mới.
+  - `POST /api/stats/export` — Ghi nhận lượt xuất video mới kèm định dạng & độ phân giải.
+- File `vercel.json` đã cấu hình sẵn định tuyến để Vercel phục vụ song song các route `/api/*` và giao diện SPA (`index.html`).
+
+#### 2. Cách Lưu Bền Vững SQLite Trên Vercel (Khuyên Dùng — Miễn Phí Với Turso)
+Vì hệ thống tệp trên **Vercel Serverless** chỉ cho phép đọc (**read-only**) và thư mục tạm `/tmp` sẽ bị xóa sau mỗi lần ngủ đông (cold start) hoặc redeploy, ứng dụng hỗ trợ kết nối trực tiếp **Turso (SQLite Cloud / libSQL)** qua giao thức HTTPS (chạy thuần JavaScript, không gặp lỗi native addon trên Vercel):
+
+1. **Tạo database SQLite miễn phí**:
+   - Đăng ký tài khoản và tạo database mới tại [turso.tech](https://turso.tech/), hoặc cài trực tiếp tiện ích **Turso** từ **Vercel Marketplace → Storage**.
+   - Lấy thông tin **Database URL** (dạng `libsql://<ten-db>.turso.io`) và tạo **Auth Token**.
+2. **Cấu hình biến môi trường trên Vercel**:
+   - Truy cập **Vercel Project → Settings → Environment Variables**.
+   - Thêm 2 biến môi trường sau (chọn áp dụng cho *Production*, *Preview*, *Development*):
+     - `TURSO_DATABASE_URL` = `libsql://<ten-db>.turso.io`
+     - `TURSO_AUTH_TOKEN` = `<token-cua-ban>`
+3. **Triển khai lại (Redeploy)**:
+   - Nhấn **Redeploy** dự án trên Vercel.
+   - Các bảng SQLite (`usage_counters`, `usage_events`) sẽ được **tự động khởi tạo** ngay ở lần truy cập đầu tiên mà không cần chạy lệnh migration thủ công.
+
+#### 3. Cơ Chế Tự Động Chuyển Đổi (Local & Dự Phòng)
+- **Khi chạy Local** (không cần thiết lập biến Turso): Ứng dụng tự động lưu trực tiếp vào file SQLite cục bộ tại `data/usage_stats.sqlite`.
+- **Khi deploy Vercel nhưng chưa gắn Turso**: Hệ thống tự động dự phòng ghi vào bản tạm `/tmp/usage_stats.sqlite` để các API không bị lỗi 404 (dữ liệu sẽ đặt lại khi serverless cold start cho đến khi bạn gắn `TURSO_DATABASE_URL`).
+
+#### 4. Bảo Mật & Kiểm Tra Dữ Liệu Tích Hợp
+- **Bảo mật khóa kết nối**: Các biến `TURSO_DATABASE_URL` và `TURSO_AUTH_TOKEN` chỉ được đọc ở phía máy chủ (`process.env`), tuyệt đối không lộ ra trình duyệt.
+- **Truy vấn an toàn**: Toàn bộ câu lệnh SQL đều sử dụng truy vấn tham số hóa (**parameterized queries**).
+- **Kiểm tra đầu vào nghiêm ngặt**: API kiểm tra phương thức HTTP (`GET` / `POST`), giới hạn kích thước body và lọc hợp lệ các trường đầu vào (`format` chỉ chấp nhận `mp4`/`mov`/`webm`, `resolution` chỉ nhận chuỗi hợp lệ ngắn gọn).
+
 ## 🐛 Troubleshooting
 
 ### Common Issues

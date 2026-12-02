@@ -185,6 +185,7 @@ export const LyricsTab: React.FC<LyricsTabProps> = ({
   const batchLyricsInputRef = useRef<HTMLInputElement>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isDraggingLyricsFile, setIsDraggingLyricsFile] = useState(false);
 
   // Playlist Track Selection State
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
@@ -868,10 +869,7 @@ export const LyricsTab: React.FC<LyricsTabProps> = ({
     e.target.value = '';
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  const loadLyricsFile = (file: File) => {
     const reader = new FileReader();
     reader.onload = (evt) => {
       const content = evt.target?.result as string;
@@ -881,14 +879,53 @@ export const LyricsTab: React.FC<LyricsTabProps> = ({
           ? convertLyricsTo2LineKaraokeTiming(parsed)
           : parsed;
         onLyricsChange(finalLyrics);
+        if (!config.enabled) {
+          update({ enabled: true });
+        }
         showToast(
           language === 'vi' 
-            ? `Đã nạp thành công ${finalLyrics.length} câu lời bài hát!` 
-            : `Loaded ${finalLyrics.length} lyric lines!`
+            ? `Đã nạp thành công ${finalLyrics.length} câu lời bài hát từ "${file.name}"!` 
+            : `Loaded ${finalLyrics.length} lyric lines from "${file.name}"!`
         );
       }
     };
     reader.readAsText(file);
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    loadLyricsFile(file);
+    e.target.value = '';
+  };
+
+  const handleLyricsDropZoneDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    if (e.dataTransfer.types.includes('Files')) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      if (!isDraggingLyricsFile) setIsDraggingLyricsFile(true);
+    }
+  };
+
+  const handleLyricsDropZoneDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+    setIsDraggingLyricsFile(false);
+  };
+
+  const handleLyricsDropZoneDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDraggingLyricsFile(false);
+    const files: File[] = e.dataTransfer.files ? Array.from(e.dataTransfer.files) : [];
+    const lyricsFile = files.find((f) => /\.(srt|lrc|txt)$/i.test(f.name));
+    if (lyricsFile) {
+      loadLyricsFile(lyricsFile);
+    } else if (files.length > 0) {
+      showToast(
+        language === 'vi'
+          ? 'Vui lòng thả file định dạng .SRT, .LRC hoặc .TXT!'
+          : 'Please drop a .SRT, .LRC, or .TXT file!'
+      );
+    }
   };
 
   const handleShiftTime = (seconds: number) => {
@@ -1402,8 +1439,17 @@ export const LyricsTab: React.FC<LyricsTabProps> = ({
         </div>
       )}
 
-      {/* 1. Master Toggle & Upload Actions */}
-      <div className="bg-neutral-900/80 border border-neutral-800 rounded-2xl p-4">
+      {/* 1. Master Toggle & Upload Actions (Supports Drag & Drop .SRT/.LRC/.TXT) */}
+      <div
+        onDragOver={handleLyricsDropZoneDragOver}
+        onDragLeave={handleLyricsDropZoneDragLeave}
+        onDrop={handleLyricsDropZoneDrop}
+        className={`border rounded-2xl p-4 transition-all ${
+          isDraggingLyricsFile
+            ? 'bg-emerald-950/40 border-emerald-400 border-dashed ring-2 ring-emerald-400/40'
+            : 'bg-neutral-900/80 border-neutral-800'
+        }`}
+      >
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-purple-500/15 border border-purple-500/30 flex items-center justify-center">
@@ -1414,7 +1460,11 @@ export const LyricsTab: React.FC<LyricsTabProps> = ({
                 {t.enableLyrics || 'Hiển Thị Lời Bài Hát (Lyrics)'}
               </h4>
               <p className="text-[11px] text-neutral-400">
-                {lyrics.length > 0 ? `Đã nạp ${lyrics.length} câu hát` : 'Chưa có file lyrics'}
+                {isDraggingLyricsFile
+                  ? (language === 'vi' ? 'Thả file .SRT / .LRC vào đây để nạp lời...' : 'Drop .SRT / .LRC file here to load...')
+                  : lyrics.length > 0
+                  ? (language === 'vi' ? `Đã nạp ${lyrics.length} câu hát • Kéo thả trực tiếp trên màn hình` : `Loaded ${lyrics.length} lines • Drag directly on preview`)
+                  : (language === 'vi' ? 'Kéo thả file .SRT / .LRC vào đây hoặc bấm tải lên' : 'Drag & drop .SRT / .LRC here or click upload')}
               </p>
             </div>
           </div>

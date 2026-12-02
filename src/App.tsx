@@ -2197,6 +2197,33 @@ export function App() {
           onUpdateTrack={(partial) => setTrack((prev) => ({ ...prev, ...partial }))}
           visualizer={visualizer}
           onUpdateVisualizer={(partial) => setVisualizer((prev) => ({ ...prev, ...partial }))}
+          lyricsConfig={lyricsConfig}
+          onUpdateLyricsConfig={(partial) => setLyricsConfig((prev) => ({ ...prev, ...partial }))}
+          onUploadLyricsFile={(file) => {
+            const reader = new FileReader();
+            reader.onload = (evt) => {
+              const content = evt.target?.result as string;
+              if (!content) return;
+              const parsed = parseAnyLyrics(content, duration || 60);
+              const finalLyrics =
+                lyricsConfigRef.current?.style === 'karaoke-duo'
+                  ? convertLyricsTo2LineKaraokeTiming(parsed)
+                  : parsed;
+              setLyricsData(finalLyrics);
+              setLyricsConfig((prev) => (prev.enabled ? prev : { ...prev, enabled: true }));
+              const curTrack = playlistRef.current.tracks[playlistRef.current.currentIndex];
+              if (curTrack) {
+                handleUpdateTrackLyrics(curTrack.id, finalLyrics, content, file.name);
+              }
+              setToastMessage(
+                language === 'vi'
+                  ? `Đã nạp thành công ${finalLyrics.length} câu lời từ "${file.name}"!`
+                  : `Loaded ${finalLyrics.length} lyric lines from "${file.name}"!`
+              );
+              setTimeout(() => setToastMessage(null), 3200);
+            };
+            reader.readAsText(file);
+          }}
           activeTab={activeTab}
         />
 
