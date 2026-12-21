@@ -55,6 +55,7 @@ interface ProjectsModalProps {
   currentConfig: {
     aspectRatio: AspectRatio;
     visualizer: VisualizerConfig;
+    visualizer3D?: VisualizerConfig;
     lyricsConfig: LyricsConfig;
     lyricsData: LyricLine[];
     background: BackgroundConfig;
@@ -125,6 +126,7 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
       name: trimmedName,
       aspectRatio: currentConfig.aspectRatio,
       visualizer: currentConfig.visualizer,
+      visualizer3D: currentConfig.visualizer3D,
       lyricsConfig: currentConfig.lyricsConfig,
       lyricsData: currentConfig.lyricsData,
       background: currentConfig.background,

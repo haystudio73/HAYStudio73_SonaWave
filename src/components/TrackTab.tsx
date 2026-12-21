@@ -111,6 +111,7 @@ const LOGO_ANIMATIONS: { id: LogoAnimation; nameVi: string; nameEn: string; desc
 
 export const TrackTab: React.FC<TrackTabProps> = ({ track: rawTrack, onChange, language = 'vi', playlist }) => {
   const track = rawTrack || DEFAULT_TRACK;
+  const [activeGroup, setActiveGroup] = useState<'all' | 'details' | 'cover' | 'logo'>('all');
   const [selectedDetailTab, setSelectedDetailTab] = useState<'subtitle' | 'title' | 'artist' | 'track-title'>('title');
   const [draggedDetailKey, setDraggedDetailKey] = useState<string | null>(null);
   const [dragOverDetailKey, setDragOverDetailKey] = useState<string | null>(null);
@@ -141,15 +142,217 @@ export const TrackTab: React.FC<TrackTabProps> = ({ track: rawTrack, onChange, l
   const activePlaylistTrack = playlist?.tracks?.[playlist.currentIndex || 0];
   const activePlayingTitle = track.currentPlayingTrackTitle || activePlaylistTrack?.title || (playlist?.tracks?.[0]?.title) || '01. Track Title';
 
+  const isDetailsSeparate = track.detailsSeparatePosition !== false;
+  const detailsPosX = track.detailsPositionX !== undefined ? track.detailsPositionX : (track.positionX ?? 50);
+  const detailsPosY = track.detailsPositionY !== undefined ? track.detailsPositionY : Math.min(88, (track.positionY ?? 26) + 18);
+  const coverPosX = track.positionX !== undefined ? track.positionX : 50;
+  const coverPosY = track.positionY !== undefined ? track.positionY : 26;
+
   return (
-    <div className="space-y-6 text-neutral-200">
-      {/* 1. Track Info Inputs */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <label className="text-xs font-bold text-neutral-300 uppercase tracking-wider">
-            {language === 'vi' ? 'Thông Tin Bài Hát & Tiêu Đề' : 'Track Details & Titles'}
+    <div className="space-y-5 text-neutral-200">
+      {/* Group Filter Bar: Separate Track Details & Titles vs Cover Art vs Logo */}
+      <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-neutral-900/90 border border-neutral-800 sticky top-0 z-10 backdrop-blur-md">
+        {[
+          {
+            id: 'all' as const,
+            labelVi: 'Tất Cả',
+            labelEn: 'All',
+            activeClass: 'bg-neutral-800 text-white shadow-sm',
+            dotClass: '',
+          },
+          {
+            id: 'details' as const,
+            labelVi: 'Tiêu Đề',
+            labelEn: 'Titles',
+            activeClass: 'bg-rose-600/90 text-white shadow-sm',
+            dotClass: track.showTrackDetails !== false ? 'bg-rose-400' : 'bg-neutral-600',
+          },
+          {
+            id: 'cover' as const,
+            labelVi: 'Ảnh Bìa',
+            labelEn: 'Cover Art',
+            activeClass: 'bg-amber-600/90 text-white shadow-sm',
+            dotClass: track.showCoverArt !== false ? 'bg-amber-400' : 'bg-neutral-600',
+          },
+          {
+            id: 'logo' as const,
+            labelVi: 'Logo',
+            labelEn: 'Logo',
+            activeClass: 'bg-cyan-600/90 text-white shadow-sm',
+            dotClass: track.showLogo ? 'bg-cyan-400' : 'bg-neutral-600',
+          },
+        ].map((grp) => {
+          const isSelected = activeGroup === grp.id;
+          return (
+            <button
+              key={grp.id}
+              type="button"
+              onClick={() => setActiveGroup(grp.id)}
+              className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                isSelected ? grp.activeClass : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/60'
+              }`}
+            >
+              {grp.dotClass && (
+                <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white' : grp.dotClass}`} />
+              )}
+              <span className="truncate">{language === 'vi' ? grp.labelVi : grp.labelEn}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ===================================================================== */}
+      {/* GROUP 1: TRACK DETAILS & TITLES (Independent Movable Group)           */}
+      {/* ===================================================================== */}
+      {(activeGroup === 'all' || activeGroup === 'details') && (
+      <div className="p-3.5 rounded-2xl border border-rose-500/35 bg-gradient-to-b from-rose-950/20 via-neutral-900/60 to-neutral-950/70 space-y-4 shadow-lg">
+        {/* Group 1 Header + Independent Visibility Toggle */}
+        <div className="flex items-center justify-between pb-2.5 border-b border-rose-500/20">
+          <div className="flex items-center gap-2.5">
+            <div className={`w-8 h-8 rounded-xl flex items-center justify-center border ${
+              track.showTrackDetails !== false
+                ? 'bg-rose-500/20 border-rose-500/40 text-rose-400'
+                : 'bg-neutral-800 border-neutral-700 text-neutral-500'
+            }`}>
+              <Type className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-xs font-bold text-white uppercase tracking-wider">
+                  {language === 'vi' ? 'Track Details & Titles' : 'Track Details & Titles'}
+                </span>
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                  {language === 'vi' ? 'Nhóm Riêng' : 'Separate Group'}
+                </span>
+              </div>
+              <p className="text-[10px] text-neutral-400 mt-0.5">
+                {language === 'vi'
+                  ? 'Di chuyển & đặt vị trí tiêu đề, ca sĩ, phụ đề độc lập với Ảnh Bìa'
+                  : 'Move & position titles, subtitle, and artist independently from Cover Art'}
+              </p>
+            </div>
+          </div>
+
+          <label className="relative inline-flex items-center cursor-pointer shrink-0 ml-2">
+            <input
+              type="checkbox"
+              checked={track.showTrackDetails !== false}
+              onChange={(e) => update({ showTrackDetails: e.target.checked })}
+              className="sr-only peer"
+            />
+            <div className="w-9 h-5 bg-neutral-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-rose-500"></div>
           </label>
         </div>
+
+        {/* Independent Position Controls for Track Details & Titles */}
+        {track.showTrackDetails !== false && (
+          <div className="p-3 rounded-xl bg-neutral-950/75 border border-rose-500/25 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-rose-300 flex items-center gap-1.5">
+                <Move className="w-3.5 h-3.5 text-rose-400" />
+                {language === 'vi' ? 'Vị Trí Nhóm Track Details & Titles' : 'Track Details & Titles Position'}
+              </span>
+              <span className="text-[10px] font-mono text-rose-400">
+                X:{Math.round(detailsPosX)}% · Y:{Math.round(detailsPosY)}%
+              </span>
+            </div>
+
+            {/* Separate vs Linked Mode Toggle */}
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => update({ detailsSeparatePosition: true, detailsPositionX: detailsPosX, detailsPositionY: detailsPosY })}
+                className={`py-1.5 px-2.5 rounded-xl text-[11px] font-semibold border transition-all cursor-pointer ${
+                  isDetailsSeparate
+                    ? 'bg-rose-500/20 border-rose-500 text-rose-200'
+                    : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:text-neutral-200'
+                }`}
+              >
+                {language === 'vi' ? '✦ Vị trí tách riêng (Tự do)' : '✦ Separate Position (Free)'}
+              </button>
+              <button
+                type="button"
+                onClick={() => update({ detailsSeparatePosition: false })}
+                className={`py-1.5 px-2.5 rounded-xl text-[11px] font-semibold border transition-all cursor-pointer ${
+                  !isDetailsSeparate
+                    ? 'bg-rose-500/20 border-rose-500 text-rose-200'
+                    : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:text-neutral-200'
+                }`}
+              >
+                {language === 'vi' ? '🔗 Gắn đi cùng Ảnh Bìa' : '🔗 Linked to Cover Art'}
+              </button>
+            </div>
+
+            {isDetailsSeparate && (
+              <div className="space-y-2.5 pt-1">
+                <Position2DPad
+                  x={detailsPosX}
+                  y={detailsPosY}
+                  onChange={(newX, newY) =>
+                    update({ detailsSeparatePosition: true, detailsPositionX: newX, detailsPositionY: newY })
+                  }
+                  label={language === 'vi' ? 'Kéo Thả Vị Trí Track Details & Titles' : 'Drag & Drop Track Details Position'}
+                  color="#f43f5e"
+                  language={language}
+                />
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="text-neutral-400">{language === 'vi' ? 'Ngang (X)' : 'Pos X'}</span>
+                      <span className="text-rose-400 font-mono font-bold">{Math.round(detailsPosX)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={detailsPosX}
+                      onChange={(e) =>
+                        update({ detailsSeparatePosition: true, detailsPositionX: parseInt(e.target.value) })
+                      }
+                      className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-rose-500"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="text-neutral-400">{language === 'vi' ? 'Dọc (Y)' : 'Pos Y'}</span>
+                      <span className="text-rose-400 font-mono font-bold">{Math.round(detailsPosY)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={detailsPosY}
+                      onChange={(e) =>
+                        update({ detailsSeparatePosition: true, detailsPositionY: parseInt(e.target.value) })
+                      }
+                      className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-rose-500"
+                    />
+                  </div>
+                </div>
+
+                {/* Quick Presets */}
+                <div className="grid grid-cols-4 gap-1">
+                  {[
+                    { labelVi: 'Dưới Ảnh Bìa', labelEn: 'Below Cover', x: coverPosX, y: Math.min(88, coverPosY + 18) },
+                    { labelVi: 'Trên Giữa', labelEn: 'Top Center', x: 50, y: 15 },
+                    { labelVi: 'Chính Giữa', labelEn: 'Center', x: 50, y: 50 },
+                    { labelVi: 'Góc Dưới', labelEn: 'Bottom', x: 50, y: 82 },
+                  ].map((p) => (
+                    <button
+                      key={p.labelEn}
+                      type="button"
+                      onClick={() => update({ detailsSeparatePosition: true, detailsPositionX: p.x, detailsPositionY: p.y })}
+                      className="py-1 px-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-[10px] text-neutral-300 hover:text-rose-300 transition cursor-pointer truncate"
+                    >
+                      {language === 'vi' ? p.labelVi : p.labelEn}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* 1. Subtitle Input & Toggle (Positioned above main title) */}
         <div className="space-y-1.5">
@@ -580,11 +783,148 @@ export const TrackTab: React.FC<TrackTabProps> = ({ track: rawTrack, onChange, l
           </div>
         )}
       </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* GROUP 2: ẢNH BÌA ALBUM (COVER ART & BADGE - Independent Movable Group) */}
+      {/* ===================================================================== */}
+      {(activeGroup === 'all' || activeGroup === 'cover') && (
+      <div className="p-3.5 rounded-2xl border border-amber-500/35 bg-gradient-to-b from-amber-950/20 via-neutral-900/60 to-neutral-950/70 space-y-5 shadow-lg">
+        {/* Group 2 Header + Independent Visibility Toggle */}
+        <div className="flex items-center justify-between pb-2.5 border-b border-amber-500/20">
+          <div className="flex items-center gap-2.5">
+            <div className={`w-8 h-8 rounded-xl flex items-center justify-center border ${
+              track.showCoverArt !== false
+                ? 'bg-amber-500/20 border-amber-500/40 text-amber-400'
+                : 'bg-neutral-800 border-neutral-700 text-neutral-500'
+            }`}>
+              <Disc className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-xs font-bold text-white uppercase tracking-wider">
+                  {language === 'vi' ? 'Ảnh Bìa Album (Cover Art)' : 'Album Cover Art & Badge'}
+                </span>
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                  {language === 'vi' ? 'Nhóm Riêng' : 'Separate Group'}
+                </span>
+              </div>
+              <p className="text-[10px] text-neutral-400 mt-0.5">
+                {language === 'vi'
+                  ? 'Di chuyển & đặt vị trí Ảnh Bìa / Huy hiệu độc lập với Track Details'
+                  : 'Move & position Cover Art / Badge independently from Track Details'}
+              </p>
+            </div>
+          </div>
+
+          <label className="relative inline-flex items-center cursor-pointer shrink-0 ml-2">
+            <input
+              type="checkbox"
+              checked={track.showCoverArt !== false}
+              onChange={(e) => update({ showCoverArt: e.target.checked })}
+              className="sr-only peer"
+            />
+            <div className="w-9 h-5 bg-neutral-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
+          </label>
+        </div>
+
+        {/* Independent Position Controls for Cover Art */}
+        {track.showCoverArt !== false && track.cardStyle !== 'hidden' && track.cardStyle !== 'minimal-tag' && (
+          <div className="p-3 rounded-xl bg-neutral-950/75 border border-amber-500/25 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
+                <Move className="w-3.5 h-3.5 text-amber-400" />
+                {language === 'vi' ? 'Vị Trí Nhóm Ảnh Bìa Album (Cover Art)' : 'Cover Art Position'}
+              </span>
+              <span className="text-[10px] font-mono text-amber-400">
+                X:{Math.round(coverPosX)}% · Y:{Math.round(coverPosY)}%
+              </span>
+            </div>
+
+            <Position2DPad
+              x={coverPosX}
+              y={coverPosY}
+              onChange={(newX, newY) => update({ positionX: newX, positionY: newY })}
+              label={language === 'vi' ? 'Kéo Thả Vị Trí Ảnh Bìa Album (Cover Art)' : 'Drag & Drop Cover Art Position'}
+              color="#f59e0b"
+              language={language}
+            />
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <div className="flex justify-between text-xs mb-1">
+                  <span className="text-neutral-400">{language === 'vi' ? 'Ngang (X)' : 'Pos X'}</span>
+                  <span className="text-amber-400 font-mono font-bold">{Math.round(coverPosX)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={coverPosX}
+                  onChange={(e) => update({ positionX: parseInt(e.target.value) })}
+                  className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-amber-500"
+                />
+              </div>
+              <div>
+                <div className="flex justify-between text-xs mb-1">
+                  <span className="text-neutral-400">{language === 'vi' ? 'Dọc (Y)' : 'Pos Y'}</span>
+                  <span className="text-amber-400 font-mono font-bold">{Math.round(coverPosY)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={coverPosY}
+                  onChange={(e) => update({ positionY: parseInt(e.target.value) })}
+                  className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-amber-500"
+                />
+              </div>
+            </div>
+
+            {/* Cover Art Scale */}
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <span className="text-neutral-400">
+                  {language === 'vi' ? 'Kích cỡ Ảnh Bìa (Cover Art Scale)' : 'Cover Art Scale'}
+                </span>
+                <span className="text-amber-400 font-mono font-bold">{(track.scale ?? 1.0).toFixed(2)}x</span>
+              </div>
+              <input
+                type="range"
+                min={0.4}
+                max={2.2}
+                step={0.05}
+                value={track.scale ?? 1.0}
+                onChange={(e) => update({ scale: parseFloat(e.target.value) })}
+                className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-amber-500"
+              />
+            </div>
+
+            {/* Quick Presets */}
+            <div className="grid grid-cols-4 gap-1">
+              {[
+                { labelVi: 'Trên Giữa', labelEn: 'Top Center', x: 50, y: 26 },
+                { labelVi: 'Chính Giữa', labelEn: 'Center', x: 50, y: 50 },
+                { labelVi: 'Trái Trên', labelEn: 'Top Left', x: 22, y: 24 },
+                { labelVi: 'Phải Trên', labelEn: 'Top Right', x: 78, y: 24 },
+              ].map((p) => (
+                <button
+                  key={p.labelEn}
+                  type="button"
+                  onClick={() => update({ positionX: p.x, positionY: p.y })}
+                  className="py-1 px-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-[10px] text-neutral-300 hover:text-amber-300 transition cursor-pointer truncate"
+                >
+                  {language === 'vi' ? p.labelVi : p.labelEn}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
       {/* 2. Cover Artwork Upload */}
-      <div className="space-y-3 pt-2 border-t border-neutral-800/80">
+      <div className="space-y-3">
         <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider">
-          Ảnh Bìa Album (Cover Art)
+          {language === 'vi' ? 'Tải Lên Ảnh Bìa Album (Cover Art)' : 'Upload Album Cover Art'}
         </label>
 
         <input
@@ -613,13 +953,13 @@ export const TrackTab: React.FC<TrackTabProps> = ({ track: rawTrack, onChange, l
               onClick={() => fileInputRef.current?.click()}
               title={language === 'vi' ? 'Đổi ảnh bìa' : 'Change Cover Art'}
               aria-label={language === 'vi' ? 'Đổi ảnh bìa' : 'Change Cover Art'}
-              className="flex items-center gap-1.5 p-2 sm:px-3 sm:py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-300 text-xs font-semibold transition-all cursor-pointer"
+              className="flex items-center gap-1.5 p-2 sm:px-3 sm:py-1.5 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-amber-300 text-xs font-semibold transition-all cursor-pointer"
             >
               <Upload className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
               <span className="hidden sm:inline">{language === 'vi' ? 'Đổi ảnh bìa' : 'Change Cover'}</span>
             </button>
             <p className="text-[10px] text-neutral-500 mt-1">
-              Khuyên dùng ảnh vuông JPG / PNG độ nét cao
+              {language === 'vi' ? 'Khuyên dùng ảnh vuông JPG / PNG độ nét cao' : 'Recommended square high-res JPG / PNG'}
             </p>
           </div>
         </div>
@@ -1216,9 +1556,14 @@ export const TrackTab: React.FC<TrackTabProps> = ({ track: rawTrack, onChange, l
           </div>
         </div>
       )}
+      </div>
+      )}
 
-      {/* 7. Logo PNG Thương Hiệu (Brand Logo Watermark Section - Fully Independent) */}
-      <div className="space-y-3 pt-2 border-t border-neutral-800/80">
+      {/* ===================================================================== */}
+      {/* GROUP 3: LOGO PNG THƯƠNG HIỆU (Brand Logo Watermark - Independent)    */}
+      {/* ===================================================================== */}
+      {(activeGroup === 'all' || activeGroup === 'logo') && (
+      <div className="p-3.5 rounded-2xl border border-cyan-500/30 bg-gradient-to-b from-cyan-950/15 via-neutral-900/60 to-neutral-950/70 space-y-3 shadow-lg">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded-lg bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center">
@@ -1602,13 +1947,14 @@ export const TrackTab: React.FC<TrackTabProps> = ({ track: rawTrack, onChange, l
           </div>
         )}
       </div>
+      )}
 
-      {/* 8. Font, Resize Scale, Layout Order, and Typography Customization */}
-      {track.cardStyle !== 'hidden' && (
-        <div className="space-y-4 pt-2 border-t border-neutral-800/80">
+      {/* 8. Font, Resize Scale, Layout Order, and Typography Customization (Track Details Group) */}
+      {(activeGroup === 'all' || activeGroup === 'details') && track.cardStyle !== 'hidden' && (
+        <div className="space-y-4 p-3.5 rounded-2xl border border-rose-500/25 bg-neutral-950/60">
           <div className="flex items-center justify-between">
             <label className="text-xs font-bold text-neutral-300 uppercase tracking-wider">
-              {language === 'vi' ? 'Bố Cục & Phông Chữ Thông Tin Bài Hát' : 'Track Details Layout & Typography'}
+              {language === 'vi' ? 'Bố Cục & Phông Chữ Track Details & Titles' : 'Track Details Layout & Typography'}
             </label>
             <span className="text-[10px] text-neutral-400 font-medium">
               {language === 'vi' ? 'Đổi thứ tự & hiệu ứng từng dòng' : 'Order & font styling per line'}
@@ -2229,21 +2575,21 @@ export const TrackTab: React.FC<TrackTabProps> = ({ track: rawTrack, onChange, l
 
           {/* C. Global Typography Controls: Scale, Alignment, Accent Color */}
           <div className="space-y-3 pt-2 border-t border-neutral-800/60">
-            {/* Resize Scale Slider */}
+            {/* Resize Scale Slider (Dedicated to Track Details & Titles) */}
             <div>
               <div className="flex justify-between text-xs mb-1">
                 <span className="text-neutral-400">
-                  {language === 'vi' ? 'Kích thước tổng thể (Resize Scale)' : 'Overall Scale (Resize)'}
+                  {language === 'vi' ? 'Kích thước khối chữ (Track Details Scale)' : 'Track Details Scale'}
                 </span>
-                <span className="text-rose-400 font-mono">{(track.scale || 1.0).toFixed(2)}x</span>
+                <span className="text-rose-400 font-mono">{(track.detailsScale ?? track.scale ?? 1.0).toFixed(2)}x</span>
               </div>
               <input
                 type="range"
                 min={0.5}
                 max={2.2}
                 step={0.05}
-                value={track.scale || 1.0}
-                onChange={(e) => update({ scale: parseFloat(e.target.value) })}
+                value={track.detailsScale ?? track.scale ?? 1.0}
+                onChange={(e) => update({ detailsScale: parseFloat(e.target.value) })}
                 className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-rose-500"
               />
             </div>
@@ -2308,52 +2654,6 @@ export const TrackTab: React.FC<TrackTabProps> = ({ track: rawTrack, onChange, l
                   ))}
                 </div>
               </div>
-            </div>
-          </div>
-
-          {/* Position X & Position Y with 2D Drag & Drop Pad */}
-          <div className="space-y-3 pt-2">
-            <Position2DPad
-              x={track.positionX !== undefined ? track.positionX : 50}
-              y={track.positionY !== undefined ? track.positionY : 28}
-              onChange={(newX, newY) => update({ positionX: newX, positionY: newY })}
-              label={language === 'vi' ? 'Kéo Thả Vị Trí Chi Tiết Bài Hát (Drag & Drop)' : 'Track Details Drag & Drop Position'}
-              color="#f43f5e"
-              language={language}
-            />
-
-            <div>
-              <div className="flex justify-between text-xs mb-1">
-                <span className="text-neutral-400">
-                  {language === 'vi' ? 'Vị trí ngang (Tọa độ X)' : 'Horizontal Position (X)'}
-                </span>
-                <span className="text-rose-400 font-mono font-bold">{track.positionX !== undefined ? track.positionX : 50}%</span>
-              </div>
-              <input
-                type="range"
-                min={10}
-                max={90}
-                value={track.positionX !== undefined ? track.positionX : 50}
-                onChange={(e) => update({ positionX: parseInt(e.target.value) })}
-                className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-rose-500"
-              />
-            </div>
-
-            <div>
-              <div className="flex justify-between text-xs mb-1">
-                <span className="text-neutral-400">
-                  {language === 'vi' ? 'Vị trí dọc (Tọa độ Y)' : 'Vertical Position (Y)'}
-                </span>
-                <span className="text-rose-400 font-mono font-bold">{track.positionY}%</span>
-              </div>
-              <input
-                type="range"
-                min={10}
-                max={85}
-                value={track.positionY}
-                onChange={(e) => update({ positionY: parseInt(e.target.value) })}
-                className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-rose-500"
-              />
             </div>
           </div>
 

@@ -72,6 +72,8 @@ const TRANSITION_TYPES: { id: SlideTransitionType; nameVi: string; nameEn: strin
   { id: 'slide-down', nameVi: 'Trượt xuống dưới (Slide Down)', nameEn: 'Slide Down', iconDesc: '↓' },
   { id: 'zoom-in', nameVi: 'Thu phóng vào trong (Zoom In)', nameEn: 'Zoom In', iconDesc: '🔍+' },
   { id: 'zoom-out', nameVi: 'Thu nhỏ ra ngoài (Zoom Out)', nameEn: 'Zoom Out', iconDesc: '🔍-' },
+  { id: 'ink-bleed', nameVi: 'Màu nước / Mực loang (Ink Bleed)', nameEn: 'Watercolor / Ink Bleed', iconDesc: '💧' },
+  { id: 'broad-brush', nameVi: 'Nét cọ vẽ to bản (Broad Brush)', nameEn: 'Broad Brush Strokes', iconDesc: '🖌️' },
 ];
 
 const KEN_BURNS_DIRECTIONS: { id: KenBurnsDirection; nameVi: string; nameEn: string }[] = [

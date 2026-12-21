@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { VisualizerConfig, VisualizerType, VisualizerColorMode, ThreeDVisualizerSettings } from '../types';
 import { COLOR_PALETTES } from '../utils/presets';
 import { Language, TRANSLATIONS } from '../utils/i18n';
@@ -22,6 +22,7 @@ import {
   Grid3X3,
   Split,
   FlipVertical,
+  FlipHorizontal,
   SlidersHorizontal,
   Box,
   Globe,
@@ -37,10 +38,14 @@ import {
   Crosshair,
   Stars,
   Move,
-  Rotate3d
+  Rotate3d,
+  Speaker,
+  Palette,
+  Maximize2
 } from 'lucide-react';
 
 interface VisualizerTabProps {
+  mode?: '2d' | '3d';
   config: VisualizerConfig;
   onChange: (config: VisualizerConfig) => void;
   detectedBpm?: number;
@@ -141,6 +146,16 @@ const VISUALIZER_TYPES: TypeOption[] = [
     descriptionEn: '3D cosmic spiral galaxy with thousands of circular glowing stars with celestial light rays & shadow depth, orbiting to the music beat',
     badge: '3D Galaxy',
     badgeEn: '3D Galaxy',
+  },
+  {
+    type: '3d-exploded-speaker',
+    label: '3D Exploded Speaker',
+    labelVi: 'Loa 3D Tách Rời (SVG)',
+    icon: Speaker,
+    description: 'Loa subwoofer 3D tách nhiều lớp (Three.js + SVG) rung mạnh theo nhịp bass, lật, di dời, scale, chỉnh tách lớp & chuyển màu',
+    descriptionEn: 'Multi-part exploded 3D subwoofer (Three.js + SVG) pulsing to bass with flip, move, scale, separation & color transitions',
+    badge: '3D SVG Mới',
+    badgeEn: '3D SVG New',
   },
 
   // --- Classic 2D Visualizers ---
@@ -311,6 +326,7 @@ const VISUALIZER_TYPES: TypeOption[] = [
 ];
 
 export const VisualizerTab: React.FC<VisualizerTabProps> = ({
+  mode = '2d',
   config,
   onChange,
   detectedBpm = 120,
@@ -319,7 +335,7 @@ export const VisualizerTab: React.FC<VisualizerTabProps> = ({
   language = 'vi',
 }) => {
   const isVi = language === 'vi';
-  const [categoryFilter, setCategoryFilter] = useState<'all' | '3d' | '2d'>('all');
+  const is3DMode = mode === '3d';
 
   const update = (partial: Partial<VisualizerConfig>) => {
     onChange({ ...config, ...partial });
@@ -336,16 +352,11 @@ export const VisualizerTab: React.FC<VisualizerTabProps> = ({
   };
 
   const three = config.threeDSettings || {};
-  const is3DActive = config.type.startsWith('3d-');
+  const is3DActive = is3DMode || config.type.startsWith('3d-');
 
-  const count3D = VISUALIZER_TYPES.filter((t) => t.type.startsWith('3d-')).length;
-  const count2D = VISUALIZER_TYPES.filter((t) => !t.type.startsWith('3d-')).length;
-
-  const filteredTypes = VISUALIZER_TYPES.filter((t) => {
-    if (categoryFilter === '3d') return t.type.startsWith('3d-');
-    if (categoryFilter === '2d') return !t.type.startsWith('3d-');
-    return true;
-  });
+  const filteredTypes = VISUALIZER_TYPES.filter((t) =>
+    is3DMode ? t.type.startsWith('3d-') : !t.type.startsWith('3d-')
+  );
 
   const currentBpm = config.bpm || detectedBpm || 120;
   const isBpmSyncOn = config.syncBpmPulse ?? true;
@@ -369,7 +380,9 @@ export const VisualizerTab: React.FC<VisualizerTabProps> = ({
         }}
         className={`p-4 rounded-2xl border shadow-lg transition-all cursor-pointer select-none ${
           config.visible !== false
-            ? 'bg-gradient-to-br from-neutral-900 via-neutral-900/90 to-neutral-950 border-rose-500/30 shadow-rose-950/20 hover:border-rose-500/50'
+            ? is3DMode
+              ? 'bg-gradient-to-br from-indigo-950/60 via-neutral-900/90 to-neutral-950 border-indigo-500/40 shadow-indigo-950/20 hover:border-indigo-400/60'
+              : 'bg-gradient-to-br from-neutral-900 via-neutral-900/90 to-neutral-950 border-rose-500/30 shadow-rose-950/20 hover:border-rose-500/50'
             : 'bg-neutral-900/60 border-neutral-800 hover:border-neutral-700'
         }`}
       >
@@ -377,28 +390,42 @@ export const VisualizerTab: React.FC<VisualizerTabProps> = ({
           <div className="flex items-center gap-3">
             <div className={`w-9 h-9 rounded-xl flex items-center justify-center transition ${
               config.visible !== false
-                ? 'bg-rose-500/20 border border-rose-500/40 text-rose-400'
+                ? is3DMode
+                  ? 'bg-indigo-500/20 border border-indigo-500/40 text-indigo-300'
+                  : 'bg-rose-500/20 border border-rose-500/40 text-rose-400'
                 : 'bg-neutral-800 border border-neutral-700 text-neutral-500'
             }`}>
-              {config.visible !== false ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
+              {config.visible !== false
+                ? is3DMode
+                  ? <Box className="w-5 h-5" />
+                  : <Eye className="w-5 h-5" />
+                : <EyeOff className="w-5 h-5" />}
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-sm font-bold text-neutral-100">
-                  {isVi ? 'Hiển Thị Sóng Âm (Visualizer)' : 'Show Visualizer Waveform'}
+                  {is3DMode
+                    ? (isVi ? 'Hiển Thị Visualizer 3D (Three.js)' : 'Show 3D Visualizer (Three.js)')
+                    : (isVi ? 'Hiển Thị Visualizer 2D' : 'Show 2D Visualizer')}
                 </span>
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                   config.visible !== false
-                    ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                    ? is3DMode
+                      ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
+                      : 'bg-rose-500/20 text-rose-300 border-rose-500/40'
                     : 'bg-neutral-800 text-neutral-400 border-neutral-700'
                 }`}>
-                  {config.visible !== false ? (isVi ? 'Đang Hiển Thị' : 'Visible') : (isVi ? 'Đang Ẩn' : 'Hidden')}
+                  {config.visible !== false ? (isVi ? 'Đang Bật' : 'ON') : (isVi ? 'Đang Tắt' : 'OFF')}
                 </span>
               </div>
               <p className="text-[11px] text-neutral-400 mt-0.5">
                 {config.visible !== false
-                  ? (isVi ? 'Sóng âm hiển thị chuyển động theo tần số nhạc' : 'Waveform is rendered and reacting to audio frequencies')
-                  : (isVi ? 'Đã tắt sóng âm - Nhạc, hình nền và các hiệu ứng khác vẫn phát bình thường' : 'Visualizer hidden - Music, background, and other effects play normally')}
+                  ? is3DMode
+                    ? (isVi ? 'Đang hiển thị 3D WebGL · Có thể bật song song cùng Visualizer 2D & kéo thả trực tiếp trên màn hình' : '3D WebGL active · Can display alongside 2D Visualizer & drag directly on canvas')
+                    : (isVi ? 'Đang hiển thị sóng âm 2D · Có thể bật song song cùng Visualizer 3D & kéo thả trực tiếp trên màn hình' : '2D waveform active · Can display alongside 3D Visualizer & drag directly on canvas')
+                  : is3DMode
+                    ? (isVi ? 'Visualizer 3D đang tắt — Bật để hiển thị độc lập hoặc kết hợp cùng Visualizer 2D' : '3D Visualizer is OFF — Turn ON to display solo or combined with 2D Visualizer')
+                    : (isVi ? 'Visualizer 2D đang tắt — Nhạc, nền và Visualizer 3D (nếu bật) vẫn hoạt động bình thường' : '2D Visualizer is OFF — Music, background, and 3D Visualizer (if ON) still play normally')}
               </p>
             </div>
           </div>
@@ -410,7 +437,9 @@ export const VisualizerTab: React.FC<VisualizerTabProps> = ({
               onChange={(e) => update({ visible: e.target.checked })}
               className="sr-only peer"
             />
-            <div className="w-11 h-6 bg-neutral-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-neutral-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-rose-500 shadow-inner"></div>
+            <div className={`w-11 h-6 bg-neutral-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-neutral-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all shadow-inner ${
+              is3DMode ? 'peer-checked:bg-indigo-500' : 'peer-checked:bg-rose-500'
+            }`}></div>
           </label>
         </div>
       </div>
@@ -499,53 +528,22 @@ export const VisualizerTab: React.FC<VisualizerTabProps> = ({
       {/* 1. Visualizer Style Selection */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <label className="text-xs font-bold text-neutral-300 uppercase tracking-wider">
-            {isVi ? 'Kiểu Sóng Âm (Visualizer Type)' : 'Visualizer Type'}
+          <label className="text-xs font-bold text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
+            {is3DMode ? (
+              <Box className="w-3.5 h-3.5 text-indigo-400" />
+            ) : (
+              <BarChart2 className="w-3.5 h-3.5 text-rose-400" />
+            )}
+            {is3DMode
+              ? (isVi ? 'Kiểu Sóng Âm 3D (Three.js WebGL)' : '3D Visualizer Style (Three.js)')
+              : (isVi ? 'Kiểu Sóng Âm 2D (Visualizer 2D)' : '2D Visualizer Style')}
           </label>
-          <span className="text-[11px] text-rose-400 font-medium">
-            {filteredTypes.length}/{VISUALIZER_TYPES.length} {isVi ? 'Kiểu' : 'Styles'}
+          <span className={`text-[11px] font-medium ${is3DMode ? 'text-indigo-400' : 'text-rose-400'}`}>
+            {filteredTypes.length} {isVi ? 'Kiểu' : 'Styles'}
           </span>
         </div>
 
-        {/* Visualizer Category Filter Tabs */}
-        <div className="grid grid-cols-3 gap-1 p-1 bg-neutral-900/80 rounded-xl border border-neutral-800 text-xs">
-          <button
-            type="button"
-            onClick={() => setCategoryFilter('all')}
-            className={`py-1.5 px-2 rounded-lg font-semibold transition-all cursor-pointer ${
-              categoryFilter === 'all'
-                ? 'bg-neutral-800 text-white shadow-sm'
-                : 'text-neutral-400 hover:text-neutral-200'
-            }`}
-          >
-            {isVi ? 'Tất Cả' : 'All'} ({VISUALIZER_TYPES.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setCategoryFilter('3d')}
-            className={`py-1.5 px-2 rounded-lg font-semibold transition-all flex items-center justify-center gap-1 cursor-pointer ${
-              categoryFilter === '3d'
-                ? 'bg-gradient-to-r from-indigo-500 to-purple-500 text-white shadow-md shadow-indigo-500/20'
-                : 'text-indigo-400 hover:text-indigo-200'
-            }`}
-          >
-            <Box className="w-3.5 h-3.5" />
-            <span>3D.js ({count3D})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setCategoryFilter('2d')}
-            className={`py-1.5 px-2 rounded-lg font-semibold transition-all cursor-pointer ${
-              categoryFilter === '2d'
-                ? 'bg-neutral-800 text-white shadow-sm'
-                : 'text-neutral-400 hover:text-neutral-200'
-            }`}
-          >
-            {isVi ? '2D Cổ Điển' : 'Classic 2D'} ({count2D})
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1 custom-scrollbar">
+        <div className="grid grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1 custom-scrollbar">
           {filteredTypes.map((t) => {
             const Icon = t.icon;
             const isSelected = config.type === t.type;
@@ -555,14 +553,38 @@ export const VisualizerTab: React.FC<VisualizerTabProps> = ({
               <button
                 key={t.type}
                 onClick={() => {
-                  const switchingTo3D = t.type.startsWith('3d-') && !config.type.startsWith('3d-');
-                  if (switchingTo3D && config.threeDSettings?.bloomEnabled === undefined) {
+                  if (t.type === '3d-exploded-speaker' && config.type !== '3d-exploded-speaker') {
                     onChange({
                       ...config,
                       type: t.type,
                       threeDSettings: {
                         ...(config.threeDSettings || {}),
-                        bloomEnabled: false,
+                        cameraDistance: 34,
+                        cameraAngleX: 6,
+                        cameraAngleY: 0,
+                        autoRotate: false,
+                        bloomEnabled: config.threeDSettings?.bloomEnabled === true,
+                        bloomStrength: config.threeDSettings?.bloomStrength ?? 1.25,
+                        bloomRadius: config.threeDSettings?.bloomRadius ?? 0.65,
+                        bloomThreshold: config.threeDSettings?.bloomThreshold ?? 0.25,
+                        speakerScale: config.threeDSettings?.speakerScale ?? 1.0,
+                        speakerExplodeDistance: config.threeDSettings?.speakerExplodeDistance ?? 1.15,
+                        speakerExplodeBeatReact: config.threeDSettings?.speakerExplodeBeatReact ?? true,
+                        speakerVibration: config.threeDSettings?.speakerVibration ?? 1.35,
+                        speakerColorMode: config.threeDSettings?.speakerColorMode ?? 'studio-gold',
+                        speakerColorSpeed: config.threeDSettings?.speakerColorSpeed ?? 1.0,
+                        speakerConeColor: config.threeDSettings?.speakerConeColor ?? '#d99b38',
+                        speakerShowWaveRings: config.threeDSettings?.speakerShowWaveRings ?? true,
+                        speakerTiltPreset: config.threeDSettings?.speakerTiltPreset ?? 'diagonal-hero',
+                      },
+                    });
+                  } else if (is3D) {
+                    onChange({
+                      ...config,
+                      type: t.type,
+                      threeDSettings: {
+                        ...(config.threeDSettings || {}),
+                        bloomEnabled: config.threeDSettings?.bloomEnabled === true,
                       },
                     });
                   } else {
@@ -650,6 +672,60 @@ export const VisualizerTab: React.FC<VisualizerTabProps> = ({
               <RotateCw className="w-3 h-3 text-indigo-400" />
               <span>{isVi ? 'Reset Camera' : 'Reset'}</span>
             </button>
+          </div>
+
+          {/* Section 0: Independent 3D Screen Position (Direct Drag & Drop on Stage) */}
+          <div className="space-y-3 bg-indigo-950/35 p-3 rounded-xl border border-indigo-500/30">
+            <div className="flex items-center justify-between text-[11px] font-bold text-indigo-300">
+              <span className="flex items-center gap-1.5">
+                <Move className="w-3.5 h-3.5 text-indigo-400" />
+                {isVi ? 'Vị Trí Visualizer 3D Trên Màn Hình (Kéo Thả Trực Tiếp)' : '3D Visualizer Screen Position (Drag & Drop)'}
+              </span>
+              <button
+                type="button"
+                onClick={() => update({ positionX: 50, positionY: 50 })}
+                className="text-[10px] px-2 py-0.5 rounded-md bg-indigo-500/20 hover:bg-indigo-500/35 text-indigo-200 border border-indigo-500/30 transition cursor-pointer"
+              >
+                {isVi ? 'Giữa (50%, 50%)' : 'Center (50%, 50%)'}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <div className="flex justify-between text-xs mb-1">
+                  <span className="text-neutral-400">{isVi ? 'Vị trí Ngang (X)' : 'Horizontal Pos (X)'}</span>
+                  <span className="text-indigo-400 font-mono">{Math.round(config.positionX ?? 50)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={config.positionX ?? 50}
+                  onChange={(e) => update({ positionX: parseInt(e.target.value) })}
+                  className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+                />
+              </div>
+              <div>
+                <div className="flex justify-between text-xs mb-1">
+                  <span className="text-neutral-400">{isVi ? 'Vị trí Dọc (Y)' : 'Vertical Pos (Y)'}</span>
+                  <span className="text-indigo-400 font-mono">{Math.round(config.positionY ?? 50)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={config.positionY ?? 50}
+                  onChange={(e) => update({ positionY: parseInt(e.target.value) })}
+                  className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+                />
+              </div>
+            </div>
+            <p className="text-[10px] text-indigo-300/75 leading-relaxed">
+              {isVi
+                ? '💡 Bạn có thể giữ chuột & kéo thả khung Sóng Âm 3D trực tiếp trên màn hình xem trước, hoàn toàn độc lập với vị trí Visualizer 2D.'
+                : '💡 You can click & drag the 3D Visualizer handle directly on the preview canvas independently from the 2D Visualizer.'}
+            </p>
           </div>
 
           {/* Section A: Universal 3D Camera & Viewport Controls */}
@@ -2445,6 +2521,392 @@ export const VisualizerTab: React.FC<VisualizerTabProps> = ({
                   }}
                   className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-amber-400"
                 />
+              </div>
+            </div>
+          )}
+
+          {/* 3D Exploded Multi-Part Speaker (Three.js + SVG) Settings */}
+          {config.type === '3d-exploded-speaker' && (
+            <div className="space-y-3.5 bg-neutral-900/70 p-3.5 rounded-xl border border-amber-500/30">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
+                  <Speaker className="w-3.5 h-3.5 text-amber-400" />
+                  {isVi
+                    ? 'Cài Đặt Loa 3D Tách Rời (Three.js + SVG)'
+                    : '3D Exploded Speaker Settings (Three.js + SVG)'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    update3D({
+                      moveX: 0,
+                      moveY: 0,
+                      moveZ: 0,
+                      rotateX: 0,
+                      rotateY: 0,
+                      rotateZ: 0,
+                      cameraDistance: 34,
+                      cameraAngleX: 6,
+                      cameraAngleY: 0,
+                      speakerScale: 1.0,
+                      speakerExplodeDistance: 1.15,
+                      speakerExplodeBeatReact: true,
+                      speakerFlipX: false,
+                      speakerFlipY: false,
+                      speakerFlipZ: false,
+                      speakerVibration: 1.35,
+                      speakerColorMode: 'studio-gold',
+                      speakerColorSpeed: 1.0,
+                      speakerConeColor: '#d99b38',
+                      speakerShowWaveRings: true,
+                      speakerTiltPreset: 'diagonal-hero',
+                    })
+                  }
+                  className="text-[10px] px-2 py-0.5 rounded-md bg-neutral-800 hover:bg-neutral-700 text-amber-300 border border-amber-500/30 transition cursor-pointer"
+                >
+                  {isVi ? 'Mặc định' : 'Reset'}
+                </button>
+              </div>
+
+              {/* SVG Component Blueprint Preview Strip */}
+              <div className="grid grid-cols-4 gap-1.5 bg-neutral-950/70 p-2 rounded-lg border border-neutral-800">
+                {[
+                  { src: '/assets/speaker/speaker-basket.svg', label: isVi ? 'Khung Loa' : 'Basket' },
+                  { src: '/assets/speaker/speaker-gasket.svg', label: isVi ? 'Viền Kim Loại' : 'Gasket' },
+                  { src: '/assets/speaker/speaker-spider.svg', label: isVi ? 'Màng Nhện' : 'Spider' },
+                  { src: '/assets/speaker/speaker-wave-arcs.svg', label: isVi ? 'Sóng SVG' : 'Wave Arcs' },
+                ].map((part) => (
+                  <div
+                    key={part.src}
+                    className="flex flex-col items-center gap-1 p-1.5 rounded-md bg-neutral-900/80 border border-neutral-800/80"
+                  >
+                    <img
+                      src={part.src}
+                      alt={part.label}
+                      className="w-8 h-8 object-contain opacity-90"
+                    />
+                    <span className="text-[9px] text-neutral-400 truncate max-w-full">
+                      {part.label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* 1. Exploded Separation Distance & Beat Vibration */}
+              <div className="space-y-2.5 pt-1">
+                <div>
+                  <div className="flex justify-between text-xs mb-1">
+                    <span className="text-neutral-300 font-medium">
+                      {isVi ? 'Khoảng cách tách rời các phần (Explode)' : 'Exploded Separation Distance'}
+                    </span>
+                    <span className="text-amber-400 font-mono font-bold">
+                      {Math.round((three.speakerExplodeDistance ?? 1.15) * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={3.0}
+                    step={0.05}
+                    value={three.speakerExplodeDistance ?? 1.15}
+                    onChange={(e) => update3D({ speakerExplodeDistance: parseFloat(e.target.value) })}
+                    className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-amber-500"
+                  />
+                  <div className="flex justify-between text-[9px] text-neutral-500 mt-0.5">
+                    <span>0% ({isVi ? 'Khép kín' : 'Compact'})</span>
+                    <span>115% ({isVi ? 'Chuẩn ảnh' : 'Hero'})</span>
+                    <span>300% ({isVi ? 'Tách rộng' : 'Wide'})</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="text-neutral-400">
+                        {isVi ? 'Độ rung theo nhịp Bass' : 'Beat Vibration'}
+                      </span>
+                      <span className="text-amber-400 font-mono">
+                        {(three.speakerVibration ?? 1.35).toFixed(2)}x
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.2}
+                      max={3.0}
+                      step={0.05}
+                      value={three.speakerVibration ?? 1.35}
+                      onChange={(e) => update3D({ speakerVibration: parseFloat(e.target.value) })}
+                      className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-amber-500"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="text-neutral-400 flex items-center gap-1">
+                        <Maximize2 className="w-3 h-3 text-amber-400" />
+                        {isVi ? 'Kích thước (Scale)' : 'Object Scale'}
+                      </span>
+                      <span className="text-amber-400 font-mono">
+                        {(three.speakerScale ?? 1.0).toFixed(2)}x
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.3}
+                      max={2.5}
+                      step={0.05}
+                      value={three.speakerScale ?? 1.0}
+                      onChange={(e) => update3D({ speakerScale: parseFloat(e.target.value) })}
+                      className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-amber-500"
+                    />
+                  </div>
+                </div>
+
+                {/* Reactive checkboxes */}
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="flex items-center gap-2 p-2 rounded-lg bg-neutral-800/50 border border-neutral-700/60 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={three.speakerExplodeBeatReact !== false}
+                      onChange={(e) => update3D({ speakerExplodeBeatReact: e.target.checked })}
+                      className="rounded text-amber-500 focus:ring-amber-500 bg-neutral-800 border-neutral-700"
+                    />
+                    <span className="text-[11px] font-medium text-neutral-300">
+                      {isVi ? 'Nhún tách lớp theo Bass' : 'Beat Explode Pulse'}
+                    </span>
+                  </label>
+
+                  <label className="flex items-center gap-2 p-2 rounded-lg bg-neutral-800/50 border border-neutral-700/60 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={three.speakerShowWaveRings !== false}
+                      onChange={(e) => update3D({ speakerShowWaveRings: e.target.checked })}
+                      className="rounded text-amber-500 focus:ring-amber-500 bg-neutral-800 border-neutral-700"
+                    />
+                    <span className="text-[11px] font-medium text-neutral-300">
+                      {isVi ? 'Vòng sóng âm SVG' : 'SVG Wave Rings'}
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              {/* 2. Flip Object Controls (Lật đối tượng 3 trục) */}
+              <div className="pt-2 border-t border-neutral-800/80 space-y-2">
+                <span className="text-[11px] font-semibold text-neutral-300 block">
+                  {isVi ? 'Lật Đối Tượng (Flip Object)' : 'Flip Object Orientation'}
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => update3D({ speakerFlipX: !three.speakerFlipX })}
+                    className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold border flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                      three.speakerFlipX
+                        ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                        : 'bg-neutral-800/60 border-neutral-700 text-neutral-400 hover:text-neutral-200'
+                    }`}
+                  >
+                    <FlipHorizontal className="w-3.5 h-3.5" />
+                    <span>{isVi ? 'Lật Ngang' : 'Flip X'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => update3D({ speakerFlipY: !three.speakerFlipY })}
+                    className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold border flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                      three.speakerFlipY
+                        ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                        : 'bg-neutral-800/60 border-neutral-700 text-neutral-400 hover:text-neutral-200'
+                    }`}
+                  >
+                    <FlipVertical className="w-3.5 h-3.5" />
+                    <span>{isVi ? 'Lật Dọc' : 'Flip Y'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => update3D({ speakerFlipZ: !three.speakerFlipZ })}
+                    className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold border flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                      three.speakerFlipZ
+                        ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                        : 'bg-neutral-800/60 border-neutral-700 text-neutral-400 hover:text-neutral-200'
+                    }`}
+                  >
+                    <Rotate3d className="w-3.5 h-3.5" />
+                    <span>{isVi ? 'Đảo Mặt' : 'Flip Z'}</span>
+                  </button>
+                </div>
+
+                {/* Quick Tilt / Angle Presets */}
+                <div className="grid grid-cols-4 gap-1.5 pt-1">
+                  {(
+                    [
+                      { id: 'diagonal-hero', vi: 'Chéo 3/4', en: '3/4 Hero' },
+                      { id: 'front-face', vi: 'Chính diện', en: 'Front' },
+                      { id: 'side-left', vi: 'Nghiêng Trái', en: 'Left' },
+                      { id: 'side-right', vi: 'Nghiêng Phải', en: 'Right' },
+                    ] as const
+                  ).map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => update3D({ speakerTiltPreset: preset.id })}
+                      className={`py-1 px-1.5 rounded-md text-[10px] font-medium border transition cursor-pointer ${
+                        (three.speakerTiltPreset || 'diagonal-hero') === preset.id
+                          ? 'bg-purple-500/25 border-purple-400 text-purple-200'
+                          : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:text-neutral-200'
+                      }`}
+                    >
+                      {isVi ? preset.vi : preset.en}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 3. Move Object Position (Di dời loa trên khung hình) */}
+              <div className="pt-2 border-t border-neutral-800/80 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold text-neutral-300 flex items-center gap-1.5">
+                    <Move className="w-3.5 h-3.5 text-cyan-400" />
+                    {isVi ? 'Di Dời Vị Trí Loa (Move X / Y / Z)' : 'Move Speaker Position (X / Y / Z)'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => update3D({ moveX: 0, moveY: 0, moveZ: 0 })}
+                    className="text-[10px] text-cyan-400 hover:text-cyan-300 cursor-pointer"
+                  >
+                    {isVi ? 'Về giữa' : 'Center'}
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <div className="flex justify-between text-[11px] mb-1">
+                      <span className="text-neutral-400">{isVi ? 'Ngang X' : 'Move X'}</span>
+                      <span className="text-cyan-400 font-mono">{three.moveX ?? 0}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-30}
+                      max={30}
+                      step={0.5}
+                      value={three.moveX ?? 0}
+                      onChange={(e) => update3D({ moveX: parseFloat(e.target.value) })}
+                      className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-[11px] mb-1">
+                      <span className="text-neutral-400">{isVi ? 'Dọc Y' : 'Move Y'}</span>
+                      <span className="text-cyan-400 font-mono">{three.moveY ?? 0}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-25}
+                      max={25}
+                      step={0.5}
+                      value={three.moveY ?? 0}
+                      onChange={(e) => update3D({ moveY: parseFloat(e.target.value) })}
+                      className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-[11px] mb-1">
+                      <span className="text-neutral-400">{isVi ? 'Sâu Z' : 'Move Z'}</span>
+                      <span className="text-cyan-400 font-mono">{three.moveZ ?? 0}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-25}
+                      max={25}
+                      step={0.5}
+                      value={three.moveZ ?? 0}
+                      onChange={(e) => update3D({ moveZ: parseFloat(e.target.value) })}
+                      className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 4. Color Transition Effects (Hiệu ứng chuyển đổi màu sắc) */}
+              <div className="pt-2 border-t border-neutral-800/80 space-y-2.5">
+                <span className="text-[11px] font-semibold text-pink-300 flex items-center gap-1.5">
+                  <Palette className="w-3.5 h-3.5 text-pink-400" />
+                  {isVi ? 'Hiệu Ứng Chuyển Đổi Màu Sắc' : 'Color Transition Effects'}
+                </span>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { id: 'studio-gold', vi: 'Vàng Kim & Tím', en: 'Studio Gold' },
+                      { id: 'auto-cycle', vi: 'Chuyển Màu Mượt', en: 'Smooth Cycle' },
+                      { id: 'beat-shift', vi: 'Đổi Theo Beat', en: 'Beat Shift' },
+                      { id: 'cyber-rainbow', vi: 'Cầu Vồng Đa Lớp', en: 'Layered Rainbow' },
+                      { id: 'theme-sync', vi: 'Theo Màu Chính', en: 'Sync Theme' },
+                    ] as const
+                  ).map((cm) => (
+                    <button
+                      key={cm.id}
+                      type="button"
+                      onClick={() => update3D({ speakerColorMode: cm.id })}
+                      className={`py-1.5 px-2 rounded-lg text-[10px] font-semibold border transition cursor-pointer ${
+                        (three.speakerColorMode || 'studio-gold') === cm.id
+                          ? 'bg-pink-500/20 border-pink-400 text-pink-200 shadow-sm'
+                          : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:text-neutral-200'
+                      }`}
+                    >
+                      {isVi ? cm.vi : cm.en}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Color Speed + Cone Metallic Tint */}
+                <div className="grid grid-cols-2 gap-3 items-end">
+                  <div>
+                    <div className="flex justify-between text-[11px] mb-1">
+                      <span className="text-neutral-400">
+                        {isVi ? 'Tốc độ chuyển màu' : 'Color Speed'}
+                      </span>
+                      <span className="text-pink-400 font-mono">
+                        {(three.speakerColorSpeed ?? 1.0).toFixed(1)}x
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.2}
+                      max={3.0}
+                      step={0.1}
+                      value={three.speakerColorSpeed ?? 1.0}
+                      onChange={(e) => update3D({ speakerColorSpeed: parseFloat(e.target.value) })}
+                      className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-pink-500"
+                    />
+                  </div>
+
+                  <div>
+                    <span className="text-[11px] text-neutral-400 block mb-1">
+                      {isVi ? 'Màu màng loa kim loại' : 'Metallic Cone Color'}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="color"
+                        value={three.speakerConeColor || '#d99b38'}
+                        onChange={(e) => update3D({ speakerConeColor: e.target.value })}
+                        className="w-6 h-6 rounded border border-neutral-700 bg-transparent cursor-pointer shrink-0"
+                      />
+                      {['#d99b38', '#e17c72', '#cbd5e1', '#22d3ee', '#a855f7'].map((swatch) => (
+                        <button
+                          key={swatch}
+                          type="button"
+                          onClick={() => update3D({ speakerConeColor: swatch })}
+                          className={`w-5 h-5 rounded-full border transition cursor-pointer ${
+                            (three.speakerConeColor || '#d99b38').toLowerCase() === swatch
+                              ? 'border-white scale-110'
+                              : 'border-neutral-700 hover:scale-105'
+                          }`}
+                          style={{ backgroundColor: swatch }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           )}

@@ -63,6 +63,7 @@ interface PresetsModalProps {
   currentConfig?: {
     aspectRatio: AspectRatio;
     visualizer: VisualizerConfig;
+    visualizer3D?: VisualizerConfig;
     lyrics?: LyricsConfig;
     background: BackgroundConfig;
     particles: ParticleConfig;
@@ -167,6 +168,7 @@ function getVisualizerLabel(type: VisualizerType, language: Language): string {
     '3d-bezier-mesh': ['3D Mạng Lưới Bezier', '3D Bezier Plexus'],
     '3d-raycaster': ['3D Tia Phóng Raycaster', '3D Raycaster Field'],
     '3d-spiral-galaxy': ['3D Ngân Hà Xoắn Ốc', '3D Spiral Galaxy'],
+    '3d-exploded-speaker': ['Loa 3D Tách Rời (SVG)', '3D Exploded Speaker'],
   };
   const entry = map[type];
   if (entry) return isVi ? entry[0] : entry[1];
@@ -838,6 +840,7 @@ export const PresetsModal: React.FC<PresetsModalProps> = ({
       category: presetCategory,
       aspectRatio: currentConfig.aspectRatio || '9:16',
       visualizer: { ...currentConfig.visualizer },
+      visualizer3D: currentConfig.visualizer3D ? { ...currentConfig.visualizer3D } : undefined,
       lyrics: currentConfig.lyrics ? { ...currentConfig.lyrics } : undefined!,
       background: { ...currentConfig.background },
       particles: { ...currentConfig.particles },

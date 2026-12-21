@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <defs>
+    <linearGradient id="al1-grad" x1="50%" y1="95%" x2="50%" y2="5%">
+      <stop offset="0%" stop-color="#b45309"/>
+      <stop offset="28%" stop-color="#f59e0b"/>
+      <stop offset="68%" stop-color="#facc15"/>
+      <stop offset="100%" stop-color="#fef08a"/>
+    </linearGradient>
+  </defs>
+  <!-- Golden Maple Autumn Leaf -->
+  <path d="M60 12
+           L69 34 L82 28 L77 45 L103 42 L86 60 L98 69 L75 73 L79 84
+           C71 84, 65 82, 62 79
+           L62 96
+           C61 102, 59 102, 58 96
+           L58 79
+           C55 82, 49 84, 41 84
+           L45 73 L22 69 L34 60 L17 42 L43 45 L38 28 L51 34 Z"
+        fill="url(#al1-grad)" stroke="#d97706" stroke-width="1.2" stroke-linejoin="round"/>
+  <!-- Crisp leaf veins -->
+  <g stroke="#92400e" stroke-opacity="0.55" stroke-width="1.35" stroke-linecap="round" fill="none">
+    <path d="M60 103 L60 22"/>
+    <path d="M60 72 L94 46"/>
+    <path d="M60 72 L26 46"/>
+    <path d="M60 78 L89 67"/>
+    <path d="M60 78 L31 67"/>
+    <path d="M60 50 L76 34"/>
+    <path d="M60 50 L44 34"/>
+  </g>
+</svg>

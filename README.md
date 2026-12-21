@@ -1,8 +1,8 @@
-# 🎵 Sona Wave Pro (version 2.1.1) - Trình Tạo Video Sóng Âm & Lyrics
+# 🎵 Sona Wave Pro (version 2.3.1) - Trình Tạo Video Sóng Âm & Lyrics
 
 A professional audio wave video generator with synchronized lyrics, diverse visualizer effects, and high-quality video export capabilities optimized for TikTok, YouTube Shorts, and Instagram Reels.
 
-> **🆕 Phiên bản mới nhất `v2.1.1`**: Bổ sung **Tab Overlay / Layer** (tối đa **6 lớp Ảnh/Video** xếp chồng trên Background với **9 điểm neo Anchor Point**, **Blend Modes**, **Infinity Scrolling 4 hướng**, **Simple Mask** hình vuông/tròn/elip/tam giác & **5 kiểu Mask Blending Gradient**), nâng cấp **Lyrics Vị trí Y (`0%–100%`)**, và tích hợp **Thống Kê Sử Dụng (Used Statistic Info)** đếm lượt truy cập & lượt xuất video lưu trữ trên **SQLite** với định dạng rút gọn số lớn (`> 10.000`).
+> **🆕 Phiên bản mới nhất `v2.3.1`**: Tách riêng **2 tab độc lập Visualizer 2D & Visualizer 3D** (hỗ trợ bật/tắt & hiển thị **đồng thời cả 2D + 3D**, kéo thả trực tiếp 3D trên sân khấu, **Bloom mặc định luôn Tắt**), ra mắt sóng âm **Loa 3D Tách Rời (`3d-exploded-speaker` - Three.js + SVG)** rung theo nhịp bass, tách **Track Details & Titles** và **Ảnh Bìa Album (Cover Art)** thành 2 nhóm di chuyển độc lập, bổ sung **3 hiệu ứng SVG Layer Visual Effect** (*Lông vũ Feather FX, Hoa đào rơi, Lá vàng rơi*) + **Blooming ON/OFF**, **2 kiểu chuyển cảnh Slideshow nghệ thuật** (*Màu nước/Mực loang & Nét cọ vẽ to bản*), nâng cỡ chữ **Lyrics tối đa lên `80px`** & kéo thả trực tiếp, và cập nhật liên kết **GitHub Open Source** trong hộp thoại **About (`v2.3.1`)**.
 
 Link demo: https://hay-studio73-sona-wave.vercel.app/
 
@@ -54,20 +54,47 @@ bun install && bun run build
 ## ✨ Features
 
 ### Core Functionality
-- **Audio Wave Visualization**: Create stunning 2D and real-time 3D WebGL representations of audio waveforms (26 visualizer styles).
-- **Lyrics Synchronization**: Support for SRT and LRC subtitle formats with independent karaoke timing editor and auto-overlap repair.
-- **3D Three.js WebGL Engine**: Full 3D spatial visualizers with post-processing bloom, flowing neon wave lights, and free camera orbits.
-- **Scene Transitions & Multi-Slide Timeline**: Seamless image slideshow transitions and per-timestamp scene/visualizer switching.
+- **Dual 2D & 3D Audio Wave Visualization**: Create stunning 2D and real-time 3D WebGL representations of audio waveforms (**27 visualizer styles**: 18 2D + 9 3D WebGL) across **2 separate tabs** that can be enabled and rendered **simultaneously** with independent screen positions and direct stage drag & drop.
+- **Lyrics Synchronization**: Support for SRT and LRC subtitle formats with independent karaoke timing editor, direct drag & drop positioning, font size up to **80px**, and auto-overlap repair.
+- **3D Three.js WebGL Engine**: Full 3D spatial visualizers (including **3D Exploded Speaker** with Three.js + SVG) with optional post-processing bloom (OFF by default), flowing neon wave lights, and free camera orbits.
+- **Scene Transitions & Multi-Slide Timeline**: Seamless image slideshow transitions (including **Watercolor/Ink Bleed** & **Broad Brush Stroke**) and per-timestamp scene/visualizer switching.
 - **Multi-Layer Text Boxes & Smart Tracklist**: Freely place animated custom text, titles, timestamps, and auto-generated playlist tracklists.
 - **Audio-Reactive Lottie & DotLottie Stickers**: Overlay scalable vector animations with beat-responsive bounce and custom blending.
 - **10-Band Studio Master Graphic EQ**: Hardware-grade 10-band audio equalizer with real-time spectrum and custom sound presets.
 - **Multi-Track Audio Playlist**: Continuous background playback, track queue management, and individual song metadata.
-- **Customizable Backgrounds**: High-resolution curated library, custom image (JPG/PNG), dynamic video (MP4), gradients, and 11 multi-layer particle systems.
+- **Customizable Backgrounds & Layer Visual Effects**: High-resolution curated library, custom image (JPG/PNG), dynamic video (MP4), gradients, and **14 multi-layer particle & SVG visual effects** with per-layer **Blooming (ON/OFF)**.
 - **Multi-Layer Overlay Studio (Ảnh & Video)**: Up to 6 independent image/video overlay layers stacked over the main background with 9-point anchor alignment, opacity, pro blend modes, 4-direction infinity scrolling, simple geometric masks, and gradient mask blending.
 - **SQLite Usage Statistics (`Used Statistic Info`)**: Built-in Express + SQLite persistent tracker for user visits and video exports (MP4/MOV/WebM) with smart compact formatting (`K`/`M`/`B` above 10,000).
 - **Professional Multi-Format Video Export**: High-quality **MP4**, **MOV (QuickTime)**, and **WebM** output (9:16, 1:1, 16:9, 4:5) up to 4K / 60FPS optimized for TikTok, YouTube Shorts, Instagram Reels, CapCut, and pro NLE editors.
 
-### 🆕 What's New in Version 2.1.1 / Thay Đổi Trong Phiên Bản Mới (v2.1.1)
+### 🆕 What's New in Version 2.3.1 / Thay Đổi Trong Phiên Bản Mới (v2.3.1)
+- **Tách Riêng 2 Tab `Visualizer 2D` & `Visualizer 3D` — Hiển Thị Đồng Thời & Kéo Thả Trực Tiếp 3D**:
+  - Chia mục Visualizer thành **2 tab độc lập** trên thanh điều khiển: **Visualizer 2D** (18 kiểu sóng) và **Visualizer 3D** (9 không gian 3D WebGL), mỗi tab có công tắc **Bật / Tắt (ON/OFF)** riêng và đèn báo trạng thái.
+  - Hỗ trợ **hiển thị đồng thời cả sóng âm 2D và sóng âm 3D** trên cùng khung hình xem trước và khi xuất video, giữ nguyên toàn bộ kiểu sóng và thông số chuyên sâu của từng loại.
+  - **Kéo thả trực tiếp Visualizer 3D (Direct Stage Drag & Drop)** và lưu tọa độ màn hình `X/Y` độc lập hoàn toàn với Visualizer 2D.
+  - **Hào Quang Phát Sáng Bloom (`bloomEnabled`) luôn TẮT (`OFF`) theo mặc định** trên mọi cấu hình, preset và khi đổi kiểu sóng 3D để đảm bảo khung hình sắc nét và mượt mà nhất.
+- **Kiểu Sóng Âm 3D Mới — Loa 3D Tách Rời (`3d-exploded-speaker` - Three.js + SVG)**:
+  - Mô phỏng chiếc loa subwoofer đa tầng tách rời thành nhiều bộ phận (màng loa, viền nhún, cuộn dây, nam châm, khung vành và vòng sóng âm SVG) rung nhịp chân thực theo âm Bass.
+  - Đầy đủ điều khiển tương tác: **Lật đối tượng 3 trục (Flip X / Y / Z)**, **Di dời & Phóng to/Thu nhỏ (`Scale`)**, **Tăng giảm khoảng cách tách rời (`Explode Distance`)** + tự động bung giãn theo nhịp Bass, **Cường độ rung màng loa**, **5 chế độ chuyển đổi màu sắc** (*Studio Gold, Auto Cycle, Beat Shift, Theme Sync, Cyber Rainbow*) kèm tốc độ đổi màu, bật/tắt vòng sóng SVG và các góc nghiêng nhanh.
+- **Track Info — Tách Nhóm Riêng "Track Details & Titles" & "Ảnh Bìa Album (Cover Art)"**:
+  - Tách biệt rõ ràng **Track Details & Titles** (Tiêu đề / Nghệ sĩ) và **Ảnh Bìa Album (Cover Art)** thành **2 nhóm độc lập** (cùng thanh lọc nhanh *Tất Cả / Tiêu Đề / Ảnh Bìa / Logo*).
+  - Cho phép **bật/tắt, kéo thả trực tiếp trên Preview Stage và thay đổi vị trí riêng biệt** giữa Ảnh Bìa và Khối Tiêu Đề (hoặc chọn gắn liền theo ảnh bìa), đồng thời tinh gọn giao diện bằng cách bỏ khung kéo 2D & thanh trượt X/Y trùng lặp ở cuối mục Typography.
+- **Effects FX ➔ Layer Visual Effect — 3 Hiệu Ứng SVG Mới & Hào Quang Phát Sáng Blooming (ON/OFF)**:
+  - Bổ sung **3 hiệu ứng vẽ bằng SVG sắc nét** (nâng tổng thư viện lên **14 phong cách hiệu ứng hạt**):
+    1. **Feather FX (Lông vũ bay - `feather`)**: Lông vũ vẽ bằng SVG với kích thước ngẫu nhiên, **7 hướng bay** (*Rơi xuống, Bay lên, Trái➔Phải, Phải➔Trái, Chéo xuống phải/trái, Ngẫu nhiên*), độ đung đưa bồng bềnh và độ trong suốt.
+    2. **Hoa đào rơi (`peach-blossom`)**: Cánh hoa đào SVG kích thước ngẫu nhiên, tùy chỉnh góc gió, tốc độ gió và chế độ gió tự nhiên ngẫu nhiên.
+    3. **Lá vàng rơi (`autumn-leaf`)**: Lá vàng mùa thu SVG kích thước ngẫu nhiên, tùy chỉnh hướng gió, tốc độ gió và gió ngẫu nhiên biến thiên tự nhiên.
+  - Bổ sung công tắc **Hào Quang Phát Sáng Blooming (`ON/OFF`)** cùng thanh cường độ cho **tất cả các hiệu ứng trong Layer Visual Effect**.
+- **Multi-Image Slideshow — 2 Hiệu Ứng Chuyển Cảnh Nghệ Thuật Mới**:
+  - **Vệt màu nước loang / Vệt mực loang (`ink-bleed`)**: Chuyển cảnh loang màu nghệ thuật mượt mà giữa các slide ảnh/video.
+  - **Nét cọ vẽ to bản (`broad-brush`)**: Các nét cọ sơn bản lớn quét ngang khung hình làm lộ dần cảnh mới.
+- **Lyrics — Nâng Cỡ Chữ Tối Đa Lên `80px` & Kéo Thả Trực Tiếp**:
+  - Tăng giới hạn cỡ chữ tối đa (Max Font Size) của lời bài hát từ **`44px` lên `80px`** cho chữ tiêu đề/karaoke nổi bật chuẩn điện ảnh.
+  - Hỗ trợ kéo thả vị trí lời bài hát trực tiếp ngay trên màn hình Preview (bao gồm cả 2 dòng riêng biệt trong chế độ Karaoke Duo).
+- **About Modal (`v2.3.1`) & Liên Kết Mã Nguồn Mở GitHub**:
+  - Cập nhật phiên bản ứng dụng lên **`v2.3.1`** và gắn trực tiếp liên kết kho mã nguồn **GitHub** (`https://github.com/haystudio73/HAYStudio73_SonaWave`) ngay trong mục **Open Source License** của cửa sổ **About (`?`)**.
+
+### 🕒 Previous Release Highlights (v2.1.1)
 - **Tab Overlay / Layer (Tối Đa 6 Lớp Ảnh & Video Chuyên Nghiệp)**:
   - Bổ sung tab **Overlay / Layer** nằm ngay trước tab **Background**, cho phép xếp chồng tối đa **6 lớp layer** độc lập ngay phía trên nền Background chính.
   - Mỗi layer hỗ trợ tải lên **Ảnh (`PNG/JPG/WebP`)** hoặc **Video (`MP4/WebM`)**, có nút **Mở rộng / Thu gọn (Expand / Close)** riêng từng layer và mở/đóng nhanh toàn bộ.
@@ -82,7 +109,7 @@ bun install && bun run build
   - Đổi tên nhãn *Vị Trí Hiển Thị* thành **Vị trí Y (`Position Y`)** với dải giá trị đầy đủ từ **`0%` đến `100%`**, giúp đặt lời bài hát linh hoạt ở bất kỳ cao độ nào trên khung hình.
 - **Used Statistic Info (Thống Kê Lượt Truy Cập & Xuất Video Lưu SQLite)**:
   - Tích hợp backend **Express + SQLite (`better-sqlite3`, WAL mode)** tự động đếm và lưu bền vững **số lượt truy cập** và **số lần xuất video** (kèm thống kê riêng cho `MP4`, `MOV`, `WEBM`).
-  - Hiển thị trực tiếp tại **ô phía trên cửa sổ Xuất Video (`Export Modal`)** và ngay **bên dưới mục Thông Tin Tác Giả trong cửa sổ Thông Tin Ứng Dụng (`About Modal` - `v2.1.1`)**.
+  - Hiển thị trực tiếp tại **ô phía trên cửa sổ Xuất Video (`Export Modal`)** và ngay **bên dưới mục Thông Tin Tác Giả trong cửa sổ Thông Tin Ứng Dụng (`About Modal`)**.
   - Tự động **viết tắt gọn các số đếm `> 10.000`** theo chuẩn (`K`, `M`, `B` — ví dụ `10.5K`, `1.2M`) kèm tooltip hiển thị giá trị đầy đủ khi rê chuột.
 
 ### 🕒 Previous Release Highlights (v2.1.0)
@@ -102,11 +129,11 @@ bun install && bun run build
   - Khi người dùng chuyển sang không gian **Visualizer 3D** lần đầu tiên, tính năng **Global Post-Processing Bloom (Hào Quang Phát Sáng)** được tự động tắt (`false`) để đảm bảo khung hình 3D sắc nét, mượt mà trên mọi thiết bị và có thể bật lại bất cứ lúc nào.
 - **Giao Diện Mobile Responsive Tinh Gọn (Icon-Only Buttons)**:
   - Khi mở ứng dụng trên thiết bị di động (**Mobile**), các nút trên thanh công cụ và tab điều hướng tự động **ẩn nhãn chữ (`text label`), chỉ hiển thị Icon** tối ưu không gian thao tác, vẫn giữ đầy đủ nhãn chữ trên Tablet & Desktop.
-- **About & Open-Source License Dialog (`?`)** — Nút **About (`?`)** đặt ngay cạnh nút Cài Đặt (Settings) trên thanh công cụ trên cùng, hiển thị phiên bản ứng dụng (`v2.1.1`), thông tin giấy phép mã nguồn mở (MIT License), liên kết trực tiếp tới kênh **Facebook** & **YouTube** của tác giả **HAY Studio73** và thẻ **Used Statistic Info (SQLite)**.
+- **About & Open-Source License Dialog (`?`)** — Nút **About (`?`)** đặt ngay cạnh nút Cài Đặt (Settings) trên thanh công cụ trên cùng, hiển thị phiên bản ứng dụng (`v2.3.1`), thông tin giấy phép mã nguồn mở (MIT License) kèm liên kết trực tiếp tới kho mã nguồn **GitHub**, liên kết kênh **Facebook** & **YouTube** của tác giả **HAY Studio73** và thẻ **Used Statistic Info (SQLite)**.
 
 ### New & Enhanced Features
-- **Direct Canvas Drag & Drop & Track Info 2D Position Controls** — Tương tác kéo thả trực tiếp ngay trên khung hình xem trước:
-  1. **Khung kéo thả trực tiếp trên màn hình xem trước (Live Canvas Overlays)**: Cho phép dùng chuột kéo rê vị trí tự do trực tiếp trên khung video cho **Track Badge**, **Logo PNG Watermark**, **Track Details Typography**, **Playlist Track Title**, **Text Boxes**, **Lottie Stickers** và **Visualizer Sóng âm 2D**, hiển thị tọa độ X/Y thời gian thực (Live Coordinates Badge) cùng nút bật/tắt khung kéo trên thanh công cụ.
+- **Direct Canvas Drag & Drop & Independent Position Controls** — Tương tác kéo thả trực tiếp ngay trên khung hình xem trước:
+  1. **Khung kéo thả trực tiếp trên màn hình xem trước (Live Canvas Overlays)**: Cho phép dùng chuột kéo rê vị trí tự do trực tiếp trên khung video cho **Ảnh Bìa Album (Cover Art Badge)**, **Track Details & Titles (Khối Tiêu Đề độc lập)**, **Logo PNG Watermark**, **Lời bài hát (Lyrics & Karaoke Duo)**, **Playlist Track Title**, **Text Boxes**, **Lottie Stickers**, **Visualizer Sóng âm 2D** và **Visualizer Sóng âm 3D**, hiển thị tọa độ X/Y thời gian thực (Live Coordinates Badge) cùng nút bật/tắt khung kéo trên thanh công cụ.
   2. **Sắp xếp thứ tự chi tiết bài hát (Track Details Layout Order Drag & Drop)**: Hỗ trợ kéo thả trực quan để thay đổi thứ tự hiển thị giữa 3 thành phần thông tin bài hát (Phụ đề / Tiêu đề chính / Ca sĩ).
   3. **Giao diện 2D Visualizer Tinh Gọn & Thông Minh**: Loại bỏ bảng kéo phụ trùng lặp (`Vị Trí & Nét Vẽ Trên Màn Hình 2D`) để ưu tiên kéo thả trực tiếp trên Stage kèm thanh trượt X/Y gọn gàng; đồng thời thanh **Độ dày nét vẽ sóng âm 2D (Line Thickness)** chỉ tự động hiển thị ở những kiểu sóng thực sự sử dụng (`spectrum-line`, `smooth-wave`, `double-ribbon`, `minimal-pulse`, `dna-helix`, `tunnel-vortex`).
 - **Specialized Private Studio Settings for All 2D Spectrum Styles (Tùy Chỉnh Chuyên Biệt & Đồng Bộ Preview 100%)** — Bảng điều khiển chuyên sâu riêng cho từng phong cách sóng âm 2D:
@@ -124,7 +151,7 @@ bun install && bun run build
 - **Curated Lofi & Chill Image Presets Expansion** — Bổ sung thêm các ảnh nền nghệ thuật mới vào danh mục **Lofi & Chill** trong thư viện Ảnh Nền & Slide Preset Library.
 - **Playlist Track Queue: Tinh Giản Phím Mũi Tên (Remove Drag/Drop) & Bố Cục Gọn Nhẹ** — Loại bỏ kéo thả, phần Background riêng từng track và trường Artist riêng trong hàng đợi Playlist (`TITLE` ➔ `TRACK TITLE`), thay bằng nút mũi tên lên/xuống (▲/▼) chuẩn xác 100%.
 - **100% Comprehensive Bilingual Studio (Chuẩn Hóa Song Ngữ EN / VI)** — Toàn bộ giao diện phòng thu từ nhãn, tiêu đề, nút bấm, chú thích, menu ngữ cảnh và bảng thiết lập chuyên biệt đều được bản địa hóa song ngữ trọn vẹn giữa Tiếng Việt (VI) và Tiếng Anh (EN), phản hồi tức thì khi chuyển đổi ngôn ngữ.
-- **Multi-Layer Floating Particle Overlays (Max 5 Lớp & Đàn Bướm Phát Sáng - Butterflies)** — Hệ thống hiệu ứng hạt lơ lửng đa lớp chuyên nghiệp: cho phép xếp chồng tối đa **5 lớp hiệu ứng hạt độc lập** trên cùng một video; mỗi lớp có thể tự do chỉnh sửa, bật/tắt hiển thị (Show/Hide qua nút Mắt) và xóa bỏ (Delete); hỗ trợ đầy đủ **11 phong cách hạt** (Mưa Tự Nhiên, Tuyết Mùa Đông, Vệt Tốc Độ, Mưa Ruy Băng Lụa, Đoạn Ngắn Xoay 360°, Bong Bóng Cầu Vồng, Tăng Tốc Hyperspace 3D, Bụi Lofi Trôi, Sao Lấp Lánh, Những Hạt Lửa, và **Đàn Bướm Phát Sáng 2D** bay dập dờn co giãn cánh phối cảnh kèm vệt bụi tiên); hai tính năng tương tác âm thanh **Tăng tốc theo nhịp Beat (Accelerate on Beats)** và **Bừng sáng rực rỡ theo Bass Drop (Flash Brighter)** áp dụng đồng bộ toàn cục cho tất cả các lớp hạt.
+- **Multi-Layer Floating Particle & SVG Visual Effects (Max 5 Lớp & Blooming ON/OFF)** — Hệ thống hiệu ứng hạt & SVG lơ lửng đa lớp chuyên nghiệp: cho phép xếp chồng tối đa **5 lớp hiệu ứng độc lập** trên cùng một video; mỗi lớp có thể tự do chỉnh sửa, bật/tắt hiển thị (Show/Hide qua nút Mắt), bật/tắt **Hào Quang Phát Sáng Blooming (`ON/OFF`)** và xóa bỏ (Delete); hỗ trợ đầy đủ **14 phong cách** (Mưa Tự Nhiên, Tuyết Mùa Đông, Vệt Tốc Độ, Mưa Ruy Băng Lụa, Đoạn Ngắn Xoay 360°, Bong Bóng Cầu Vồng, Tăng Tốc Hyperspace 3D, Bụi Lofi Trôi, Sao Lấp Lánh, Những Hạt Lửa, **Đàn Bướm Phát Sáng 2D**, cùng 3 hiệu ứng vector SVG: **Lông Vũ Feather FX**, **Hoa Đào Rơi**, và **Lá Vàng Rơi**); hai tính năng tương tác âm thanh **Tăng tốc theo nhịp Beat (Accelerate on Beats)** và **Bừng sáng rực rỡ theo Bass Drop (Flash Brighter)** áp dụng đồng bộ toàn cục cho tất cả các lớp.
 - **Multi-Format Video Export (`MP4`, `MOV`, `WebM`) & TikTok/Shorts Multi-Duration (15s–180s)** — Bộ xuất video đa định dạng chuẩn phòng thu kèm tùy chọn thời lượng linh hoạt:
   - **Định dạng `.MOV` (QuickTime Container - `video/quicktime`)**: Cho phép xuất trực tiếp file `.mov` chuẩn QuickTime (codec H.264 High Profile + âm thanh AAC 320kbps), tối ưu độ tương thích mượt mà khi đưa vào các phần mềm dựng phim hậu kỳ chuyên nghiệp như **CapCut, Final Cut Pro, Adobe Premiere Pro, DaVinci Resolve** và hệ sinh thái **macOS / Apple**.
   - **Định dạng `.MP4` (H.264 / AAC)**: Định dạng phổ biến nhất, tương thích 100% khi đăng tải trực tiếp lên TikTok, YouTube Shorts, Facebook Reels và thiết bị di động.
@@ -139,9 +166,9 @@ bun install && bun run build
 - **2D Visualizer Rotation & Auto-Rotate** — Xoay góc tự do cho sóng âm 2D (0°, 90°, 180°, 270°, thanh trượt 0°–360°) và tính năng Tự động xoay quanh tâm (Auto-Rotate 360°) với tốc độ xoay đa chiều.
 - **2D Floating Particle Upgrades** — Bụi Lofi trôi 2D sắc nét từ 1px với bộ chọn hình dáng (Tròn, Vuông, Sao, Ngẫu Nhiên); Sao lấp lánh lóe sáng tia 4 góc (4-Corner Flare Bursts); Những hạt lửa bay nguội dần sang tàn tro (Tròn, Vuông, Thoi, Ngẫu Nhiên); Giọt nước mưa chảy trên bề mặt kính tự tan biến; Vệt tốc độ Speed Lines hỗ trợ chiều xuôi/ngược; Đàn bướm phát sáng với vệt bụi tiên.
 - **Multi-Format Slide Studio & Video MP4** — Mỗi slide hỗ trợ đầy đủ 4 định dạng (Ảnh mẫu, Upload ảnh, Video MP4, Màu sắc/Gradient 2-3 màu/Radial); Nút điều khiển Play/Pause preview MP4 độc lập, không autoplay gây lag; Tự động cắt/loop video khớp thời lượng slide.
-- **3D WebGL Particle & Mesh Visualizers** — 8 ultra-realistic 3D soundscapes powered by Three.js with hardware-accelerated Post-Processing Bloom.
-- **Independent 2D & 3D Positioning** — 2D position controls strictly affect 2D waveforms, leaving 3D spatial camera coordinates completely clean and centered.
-- **Multi-Slide Background Transitions** — Smooth crossfade, directional slides, and zoom pushes for lyric video slideshows.
+- **3D WebGL Particle & Mesh Visualizers** — 9 ultra-realistic 3D soundscapes powered by Three.js (including **3D Exploded Speaker** with SVG waves) with optional hardware-accelerated Post-Processing Bloom (OFF by default).
+- **Split 2D & 3D Visualizer Architecture** — Separate **Visualizer 2D** and **Visualizer 3D** tabs with simultaneous rendering, independent ON/OFF visibility toggles, and independent direct drag & drop screen coordinates.
+- **Multi-Slide Background Transitions** — Smooth crossfade, directional slides, zoom pushes, **Watercolor/Ink Bleed**, and **Broad Brush Stroke** transitions for lyric video slideshows.
 - **Studio Master Graphic EQ** — Live 10-band equalizer with +12dB boost, Preamp gain, and audio-reactive spectrum analyzer.
 - **Lottie & DotLottie Vector Engine** — Import and animate lightweight JSON/dotLottie stickers synchronized with beat drops.
 - **Karaoke Timing Fine-Tuning** — Split-second independent color sweep timing detached from sentence display lifespans.
@@ -165,12 +192,12 @@ bun install && bun run build
   - Facebook / Instagram Portrait: 1080x1350 (4:5 Portrait)
   
 ### Visual Effects Overview
-- 26 Visualizer styles: 18 advanced 2D waveforms & 8 cutting-edge 3D WebGL scenes
-- Post-processing Bloom glow & Universal flowing neon wave lights
+- **27 Visualizer styles**: 18 advanced 2D waveforms & 9 cutting-edge 3D WebGL scenes across **2 independent tabs** (can display 2D + 3D simultaneously)
+- Optional Post-processing Bloom glow (OFF by default) & Universal flowing neon wave lights
 - Customizable color palettes (Solid, Gradient 2/3, Rainbow, Neon Glow, Audio-Reactive)
 - Background optical filters, Beat Zoom dynamics & 4 Glitch distortion styles
-- 11 Audio-reactive particle systems across up to 5 independent overlay layers (Rain, Snow, Spinning Dashes, Silk Ribbon, Sparks, Butterflies, Hyperspace 3D, etc.)
-- 6 Lyric styles, 3 karaoke sweep modes & advanced timing micro-editor
+- **14 Audio-reactive particle & SVG visual effects** across up to 5 independent overlay layers (Rain, Snow, Spinning Dashes, Silk Ribbon, Sparks, Butterflies, Hyperspace 3D, **SVG Feathers**, **SVG Peach Blossoms**, **SVG Autumn Leaves**) + **Layer Blooming (ON/OFF)**
+- 6 Lyric styles (font size up to **80px** & direct drag & drop), 3 karaoke sweep modes & advanced timing micro-editor
 - 8 Cinematic Film Light & vintage 35mm burn effects
 - 13 Professional Color Grading LUT presets
 - 9 Track info badge styles (including **Rotating Vinyl 360°** default & **Triangle Badge**) with **7 animated Badge Border Effects** & beat jumping dynamics
@@ -182,8 +209,8 @@ bun install && bun run build
 
 ## 🎨 Danh Sách Hiệu Ứng & Tính Năng Chi Tiết
 
-### 1. 🌊 Danh Sách Sóng Âm Hiện Có (2D & 3D WebGL Visualizers)
-Ứng dụng tích hợp tổng cộng **26 phong cách sóng âm đỉnh cao** gồm **18 phong cách sóng 2D** siêu mượt và **8 không gian 3D Three.js WebGL** thời gian thực:
+### 1. 🌊 Danh Sách Sóng Âm Hiện Có (Tab Visualizer 2D & Tab Visualizer 3D Độc Lập)
+Ứng dụng tích hợp tổng cộng **27 phong cách sóng âm đỉnh cao**, được tách thành **2 tab riêng biệt** (**Visualizer 2D** — 18 phong cách và **Visualizer 3D** — 9 không gian Three.js WebGL) cho phép **bật/tắt độc lập hoặc hiển thị đồng thời cả 2D và 3D** trên cùng video với tọa độ vị trí riêng:
 
 #### A. 18 Phong Cách Sóng Âm 2D Nghệ Thuật
 1. **Spectrum Cột Hạt Rơi (`bars-peaks` - Spectrum Peak Drops)**: Thanh phổ âm equalizer kèm hạt đỉnh rơi vật lý siêu thực phong cách Winamp kinh điển. *(Hot)*
@@ -205,7 +232,7 @@ bun install && bun run build
 17. **Dải Ruy Băng Đôi (`double-ribbon` - Dual Ribbon)**: Hai dải neon sóng uốn lượn đan xen mềm mại và uyển chuyển.
 18. **Chấm Tối Giản (`minimal-pulse` - Minimal Dots)**: Đường ngang ma trận chấm tần số tinh gọn dành cho người theo đuổi phong cách audiophile tối giản.
 
-#### B. 8 Không Gian Visualizer 3D Three.js WebGL Siêu Thực
+#### B. 9 Không Gian Visualizer 3D Three.js WebGL Siêu Thực
 1. **Ma Trận Khối Lập Phương 3D (`3d-cube-matrix` - 3D Cube Equalizer Matrix)**: Lưới khối lập phương kim loại 3D nhấp nhô theo phổ tần số, hỗ trợ chất liệu Kim loại (Metallic), Phong bóng bẩy, Khung dây (Wireframe) và Viền phát sáng Neon.
 2. **Quả Cầu Tần Số 3D (`3d-sphere-waveform` - 3D Cyber Wireframe & Crystal Audio Sphere)**: Khối cầu đa diện Icosahedron biến dạng lồi lõm theo nhịp nhạc, chất liệu Thủy tinh pha lê (Crystal Glass), Neon huỳnh quang hoặc Kim loại phản chiếu.
 3. **Địa Hình Cyberpunk 3D (`3d-wave-terrain` - 3D Synthwave Landscape)**: Bình nguyên lưới neon trải dài vô tận uốn lượn sóng cuộn, hỗ trợ phản chiếu môi trường hình nền sống động.
@@ -214,13 +241,14 @@ bun install && bun run build
 6. **Mạng Lưới Đa Giác Bezier 3D (`3d-bezier-mesh` - Plexus Constellation Web)**: Mạng lưới chòm sao không gian liên kết các điểm nút phát sáng bằng sợi dây mạng nhện 3D nảy bung theo tần số.
 7. **Trường Tia Phóng Phổ Âm 3D (`3d-raycaster` - Stanford Mesh & Normal Ray Field)**: Mô hình lõi 3D phóng ra hàng trăm tia laser hướng tâm kèm hạt đỉnh đầu (vuông, tròn, sao 5 cánh) phản hồi theo xung nhịp âm thanh.
 8. **Dải Ngân Hà Xoắn Ốc 3D (`3d-spiral-galaxy` - Spiral Nebula Particle Galaxy)**: Hàng nghìn hạt sao xoay tròn quanh tâm hố đen rực sáng, các cánh tay xoắn ốc tinh vân bung tỏa và nhấp nháy theo âm sắc.
+9. **Loa 3D Tách Rời (`3d-exploded-speaker` - 3D Exploded Multi-Part Speaker, Three.js + SVG [Mới 🔊])**: Mô hình loa subwoofer 3D tách rời nhiều bộ phận (vành loa, màng kim loại, cuộn âm, nam châm và vòng sóng âm SVG) rung nhịp chân thực theo âm Bass. Hỗ trợ **Flip 3 trục (X/Y/Z)**, **Di dời & Phóng to/Thu nhỏ (`Scale`)**, **Tăng giảm khoảng cách tách rời (`Explode Distance`)** + phản hồi bung giãn theo Bass, **5 chế độ chuyển đổi màu sắc** (*Studio Gold, Auto Cycle, Beat Shift, Theme Sync, Cyber Rainbow*), tốc độ đổi màu, màu màng loa, bật/tắt vòng sóng SVG và 4 góc nghiêng nhanh.
 
-#### C. Công Nghệ Quang Học 3D & Phân Tách Không Gian Độc Lập
-- **Hào quang hậu kỳ Three.js (Global Post-Processing Bloom)**: Thuật toán Bloom quang học đa tầng làm rực sáng các vật thể 3D, tích hợp cơ chế **Bass Boost Bloom** tự động bùng sáng chói lóa khi có cú Kick drum hoặc Bass Drop.
+#### C. Công Nghệ Quang Học 3D, Hiển Thị Đồng Thời & Kéo Thả Trực Tiếp
+- **Hào quang hậu kỳ Three.js (Global Post-Processing Bloom — Mặc định luôn TẮT)**: Thuật toán Bloom quang học đa tầng có thể bật khi cần cùng cơ chế **Bass Boost Bloom**, luôn mặc định **TẮT (`OFF`)** để giữ hình ảnh sắc nét và nhẹ GPU ngay từ đầu.
 - **Sóng Ánh Sáng Chạy (Universal Flowing Light)**: Luồng sáng neon, laser pulse hoặc cầu vồng luân chuyển liên tục quét dọc bề mặt các mô hình 3D.
 - **Camera Không Gian Đa Hướng**: Điều khiển góc nghiêng Tilt X, góc xoay Orbit Y, cự ly Camera Distance, tự động xoay quanh tâm (Auto-Rotate) với tốc độ tùy biến.
-- **Tọa Độ & Dịch Chuyển Không Gian 3D**: Tự do dịch chuyển vật thể theo 3 trục X, Y, Z (`moveX`, `moveY`, `moveZ`) và xoay lật 3 chiều (`rotateX`, `rotateY`, `rotateZ`).
-- **Phân Tách Tuyệt Đối 2D & 3D**: Thanh trượt căn chỉnh vị trí 2D (X, Y) chỉ điều khiển sóng 2D, hoàn toàn không làm lệch tâm khung cảnh 3D.
+- **Tọa Độ Màn Hình 2D Độc Lập & Kéo Thả Trực Tiếp Trên Stage**: Cho phép kéo thả trực tiếp Visualizer 3D ngay trên khung xem trước tương tự Visualizer 2D, đồng thời vẫn hỗ trợ dịch chuyển không gian 3D (`moveX`, `moveY`, `moveZ`) và xoay lật 3 chiều (`rotateX`, `rotateY`, `rotateZ`).
+- **Hiển Thị Đồng Thời 2D + 3D Độc Lập**: Bật/tắt riêng biệt từng tab **Visualizer 2D** và **Visualizer 3D** để kết hợp lớp sóng 2D với vật thể 3D trên cùng một khung hình video.
 
 #### D. Tùy Chỉnh Chuyên Sâu Cho Sóng Âm 2D
 - **Góc Xoay Visualizer 2D & Tự Động Xoay (Rotation & Auto-Rotate)**:
@@ -262,16 +290,17 @@ bun install && bun run build
 - Hiệu ứng các vòng tròn sóng nước lan tỏa từ tâm, nhún nhảy và bừng nở theo từng nhịp trống Bass/Beat.
 - Tùy chỉnh màu sắc viền sóng, độ mờ (Opacity), số lượng vòng (1 - 8 vòng), tốc độ lan tỏa, độ dày nét viền, hào quang Neon và chọn tâm phát sóng (Chính giữa, Cạnh đáy, hoặc Trọng tâm thẻ bài hát).
 
-#### E. Hệ Thống Hạt Lơ Lửng Đa Lớp Tương Tác Âm Nhạc (Multi-Layer Particle Overlay System)
+#### E. Hệ Thống Hạt Lơ Lửng Đa Lớp & Layer Visual Effect (Multi-Layer Particle & SVG Effects)
 - **Hệ Thống Đa Lớp Chuyên Nghiệp (Max 5 Layers On Video)**:
-  - Cho phép người dùng xếp chồng tối đa **5 lớp hiệu ứng hạt độc lập** trên cùng một khung hình video.
+  - Cho phép người dùng xếp chồng tối đa **5 lớp hiệu ứng độc lập** trên cùng một khung hình video.
   - **Quản lý từng lớp riêng biệt**: Mỗi lớp có thanh điều khiển riêng với tên tùy chỉnh, nút bật/tắt hiển thị tức thì (Show/Hide qua icon Mắt) và nút xóa (Delete, bảo vệ luôn giữ lại ít nhất 1 lớp).
-  - **Tùy biến thông số độc lập cho từng lớp**: Mỗi lớp sở hữu một kiểu hiệu ứng hạt riêng trong số 11 phong cách, với đầy đủ các thiết lập về số lượng hạt (10–250), tốc độ bay (0.01x–3.0x kèm các phím tắt nhanh), độ trong suốt Opacity (10%–100%), kích thước hạt pixel (1px–36px), kích thước ngẫu nhiên (Random Size), màu sắc tự chọn hoặc nhóm màu swatches, và cường độ phát sáng Neon Glow.
+  - **Tùy biến thông số độc lập cho từng lớp**: Mỗi lớp sở hữu một kiểu hiệu ứng riêng trong số **14 phong cách**, với đầy đủ các thiết lập về số lượng hạt (10–250), tốc độ bay (0.01x–3.0x kèm các phím tắt nhanh), độ trong suốt Opacity (10%–100%), kích thước hạt pixel (1px–36px), kích thước ngẫu nhiên (Random Size), màu sắc tự chọn hoặc nhóm màu swatches, và cường độ phát sáng Neon Glow.
+  - **✨ Hào Quang Phát Sáng Blooming (`ON/OFF`) cho Toàn Bộ Layer Visual Effect**: Bật/tắt hiệu ứng phát sáng hào quang mềm mại (`bloomEnabled`) kèm thanh điều chỉnh cường độ Blooming (`0.3x–2.2x`) áp dụng linh hoạt cho mọi hiệu ứng trong từng Layer.
   - **Cài đặt tương tác âm thanh toàn cục (Global Reactivity)**:
     - **⚡ Tăng tốc theo nhịp Beat (Accelerate on Beats)**: Áp dụng đồng bộ cho toàn bộ các lớp hạt đang chạy.
     - **🔥 Bừng sáng rực rỡ theo Bass Drop (Flash Brighter on Bass Drop)**: Tăng vọt độ rực sáng và hào quang phát quang cho tất cả các lớp khi có nhịp sub-bass kick dồn dập, kèm thanh trượt điều chỉnh cường độ khuếch đại Bass Flash Boost (0.5x–2.5x).
 
-- **Thư Viện 11 Phong Cách Hiệu Ứng Hạt 2D Canvas Tinh Xảo**:
+- **Thư Viện 14 Phong Cách Hiệu Ứng Hạt 2D Canvas & SVG Tinh Xảo**:
   1. **Mưa Rơi Tự Nhiên (`rain`)**: Mô phỏng vật lý mưa rơi chân thực với 5 kiểu hạt (Hỗn hợp, Vệt dài Cinematic, Mưa phùn li ti, Mưa rào xối xả, Mưa phát sáng Neon), góc nghiêng gió, độ chao đảo, hướng gió biến thiên tự nhiên (`rainRandomWind`) và **Hạt nước chảy trên bề mặt kính (`waterOnGlass`)** tự động trôi nhẹ và bốc hơi / tan biến sau thời gian ngẫu nhiên (1.2s – 4.5s).
   2. **Tuyết Rơi Mùa Đông (`snow`)**: Bông tuyết tinh khiết với bộ chọn hình dạng (Lục giác 6 cánh, Kim cương băng, Ngôi sao, Chấm tròn, Flurry hoặc Ngẫu nhiên), tùy chỉnh góc gió và tốc độ gió.
   3. **Đường Vạch Tốc Độ Anime (`speed-lines`)**: Vệt tốc độ không gian với tùy chọn **Chiều xuôi / Chiều ngược (Reverse direction)**, đa dạng góc xoay (ngang, dọc, chéo 45°, chéo 135°, đồng quy tâm hoặc nửa trên/dưới), độ dài ngẫu nhiên và độ nhòe Motion Blur.
@@ -282,7 +311,7 @@ bun install && bun run build
   8. **Tăng Tốc Hyperspace 3D (`hyperspace`)**: Hiệu ứng phi thuyền warp-speed lao qua không gian với vận tốc ánh sáng và hào quang lóa sáng.
   9. **Đoạn Thẳng Rơi & Xoay 360° (`spinning-dashes`)**: Các đoạn thẳng ngắn vừa rơi vừa xoay 360° nảy theo nhịp Bass.
   10. **Bong Bóng Cầu Vồng (`rainbow-bubbles`)**: Bong bóng ngũ sắc phản chiếu ánh sáng lấp lánh.
-  11. **Đàn Bướm Phát Sáng 2D (`butterflies` - Mới 🦋)**: Đàn bướm 2D bay lượn dập dờn sinh động trong không gian với thuật toán chuyển động hữu cơ; mô phỏng cánh vỗ co giãn chiều ngang theo góc nhìn phối cảnh (foreshortening physics); cơ thể thanh mảnh có râu và mắt điểm nhấn; tích hợp **6 tông màu nghệ thuật**:
+  11. **Đàn Bướm Phát Sáng 2D (`butterflies` 🦋)**: Đàn bướm 2D bay lượn dập dờn sinh động trong không gian với thuật toán chuyển động hữu cơ; mô phỏng cánh vỗ co giãn chiều ngang theo góc nhìn phối cảnh (foreshortening physics); cơ thể thanh mảnh có râu và mắt điểm nhấn; tích hợp **6 tông màu nghệ thuật**:
       - 🦋 *Monarch Amber*: Cánh cam hổ phách viền đen đốm trắng kinh điển.
       - ⚡ *Cyberpunk Neon*: Cánh phát sáng điện tử Cyan & Magenta tương lai.
       - 🌿 *Emerald Glow*: Cánh ngọc lục bảo dạ quang thanh khiết.
@@ -290,6 +319,9 @@ bun install && bun run build
       - 🌈 *Prismatic Rainbow*: Cánh chuyển sắc cầu vồng ngũ sắc theo thời gian.
       - 🎨 *Custom Palette*: Tự chọn màu chính và màu phụ độc quyền.
       - Tùy chỉnh tần số đập cánh (0.5x–3.0x), kích thước bướm sải cánh (12px–56px) và **Vệt bụi tiên lấp lánh (Sparkle Dust Trail)** tự động tuôn rơi lấp lánh phía sau đường bay của bướm.
+  12. **Lông Vũ Bay (`feather` - Feather FX SVG [Mới 🪶])**: Đối tượng lông vũ vẽ bằng vector **SVG** sắc nét với **kích thước ngẫu nhiên (`14px–72px`)**, **7 hướng bay** (*Rơi xuống, Bay lên, Trái➔Phải, Phải➔Trái, Chéo xuống phải, Chéo xuống trái, Ngẫu nhiên*), độ đung đưa bồng bềnh (`0–100%`) và độ trong suốt Opacity linh hoạt.
+  13. **Hoa Đào Rơi (`peach-blossom` - Peach Blossoms SVG [Mới 🌸])**: Cánh hoa đào mùa xuân vẽ bằng **SVG** với **kích thước ngẫu nhiên (`14px–64px`)**, điều chỉnh góc hướng gió (`-60°` đến `+60°`), tốc độ gió (`0.2x–3.0x`) và chế độ **hướng gió ngẫu nhiên biến thiên tự nhiên**.
+  14. **Lá Vàng Rơi (`autumn-leaf` - Autumn Leaves SVG [Mới 🍂])**: Lá vàng mùa thu vẽ bằng **SVG** sắc nét với **kích thước ngẫu nhiên (`16px–68px`)**, điều chỉnh góc hướng gió (`-60°` đến `+60°`), tốc độ gió (`0.2x–3.0x`) và chế độ **hướng gió ngẫu nhiên biến thiên tự nhiên**.
 
 ---
 
@@ -349,7 +381,8 @@ bun install && bun run build
   1. `Lyric Text Color`: Màu chữ gốc / chờ hát (`config.color`, mặc định `#FFFFFF`), cho phép đặt màu cơ bản trước khi ca sĩ hát đến.
   2. `Active Singing Text Color`: Màu chữ đang hát (`config.activeColor`).
   3. `Lyrics Glow Tint`: Màu hào quang phát sáng xung quanh chữ (`config.glowColor`).
-- Cỡ chữ (Font Size), độ đậm (Font Weight: 400, 500, 600, 700 Bold, 900 Black), chữ nghiêng (Italic), gạch chân (Underline), viết hoa toàn bộ (All Caps), căn lề (Trái, Giữa, Phải).
+- Cỡ chữ (**Font Size tối đa lên tới `80px`**), độ đậm (Font Weight: 400, 500, 600, 700 Bold, 900 Black), chữ nghiêng (Italic), gạch chân (Underline), viết hoa toàn bộ (All Caps), căn lề (Trái, Giữa, Phải).
+- **Kéo thả trực tiếp trên màn hình xem trước (Direct Stage Drag & Drop)** và thanh trượt **Vị trí Y (`0%–100%`)** cho phép đặt lời bài hát (cả chế độ 1 dòng lẫn 2 dòng Karaoke Duo) ở bất kỳ vị trí nào trên khung hình.
 - **Hộp nền chữ (Background Pill)**: Bật/tắt khung nền bo góc (Pill) trong suốt chống chìm chữ trên nền sáng/tối.
 
 #### H. Tính năng Chỉnh Thời Gian Quét Màu Karaoke Độc Lập (Karaoke Timing Editor)
@@ -446,6 +479,9 @@ Cung cấp các phong cách hiển thị thẻ bài hát & bìa đĩa đa dạng
 - Tùy chỉnh tốc độ hiệu ứng (`Effect Speed 0.3x–3.0x`), cường độ phát sáng (`Effect Intensity 30%–200%`) và màu phụ (`Effect Accent Color`).
 
 *Các tính năng tùy biến mạnh mẽ cho Track Info*:
+- **Tách Nhóm Độc Lập "Track Details & Titles" & "Ảnh Bìa Album (Cover Art)"**:
+  - Thanh lọc nhanh đầu bảng (*Tất Cả / Tiêu Đề / Ảnh Bìa / Logo*) giúp quản lý tách biệt hai nhóm **Track Details & Titles** và **Ảnh Bìa Album (Cover Art)**.
+  - Mỗi nhóm có công tắc bật/tắt riêng, khung kéo thả trực tiếp độc lập ngay trên khung hình Preview (khung cam cho Ảnh Bìa, khung hồng cho Khối Tiêu Đề) và tùy chọn di chuyển tự do tách rời hoặc gắn liền cùng Ảnh Bìa.
 - **Bố cục 3 dòng linh hoạt (Subtitle - Title - Artist)**:
   - Bật/tắt hiển thị từng thành phần riêng lẻ (Tiêu đề phụ, Tiêu đề chính, Tên nghệ sĩ).
   - Tự do kéo thả thay đổi thứ tự hiển thị sắp xếp giữa các dòng theo ý thích (Ví dụ: Subtitle nằm trên, Title ở giữa, Artist ở dưới hoặc tùy chỉnh).
@@ -523,6 +559,8 @@ Hỗ trợ tạo video âm nhạc với nhiều hình ảnh và phân cảnh bi�
   6. **Trượt xuống dưới (Slide Down)**: Ảnh mới đẩy từ trên xuống dưới.
   7. **Thu phóng vào trong (Zoom In)**: Đẩy thu phóng ảnh mới ra trước.
   8. **Thu nhỏ ra ngoài (Zoom Out)**: Thu nhỏ ảnh cũ để lộ ảnh mới.
+  9. **Vệt màu nước loang / Vệt mực loang (`ink-bleed` - Watercolor / Ink Bleed [Mới 🎨])**: Hiệu ứng vệt mực / màu nước loang hữu cơ chuyển tiếp nghệ thuật sang cảnh kế tiếp.
+  10. **Nét cọ vẽ to bản (`broad-brush` - Broad Brush Stroke [Mới 🖌️])**: Các nét cọ sơn bản lớn quét mạnh qua khung hình để lộ slide mới.
 - **Tùy chỉnh thời gian chuyển tiếp (Transition Duration)**: Tinh chỉnh tốc độ hòa trộn từ 0.2 giây đến 3.0 giây.
 
 #### B. Chế Độ Dòng Thời Gian Phân Cảnh (Timeline Scenes Mode)
@@ -871,22 +909,23 @@ For issues, questions, or feature requests:
 
 - [x] Real-time waveform preview & 60FPS canvas rendering
 - [x] 18 Advanced 2D audio spectrum & visualizer styles with specialized private settings
-- [x] 8 Real-time 3D WebGL scenes with Three.js & Post-Processing Bloom
-- [x] Independent 2D and 3D positioning separation + Direct Canvas Drag & Drop overlays
-- [x] Multi-layer Floating Particle Overlays (max 5 layers, 11 particle styles including Butterflies)
+- [x] 9 Real-time 3D WebGL scenes with Three.js (including **3D Exploded Speaker** with SVG) & optional Post-Processing Bloom (OFF by default)
+- [x] Split **Visualizer 2D & Visualizer 3D** tabs with simultaneous rendering + Direct Canvas Drag & Drop overlays for both 2D & 3D
+- [x] Multi-layer Floating Particle & SVG Visual Effects (max 5 layers, **14 styles** including Butterflies, **SVG Feathers**, **SVG Peach Blossoms**, **SVG Autumn Leaves**) + **Layer Blooming (ON/OFF)**
 - [x] 13 Professional Color Grading LUT presets & film grain tools
 - [x] 8 Cinematic Film Light & vintage 35mm burn optical leaks
-- [x] Karaoke 2-line Duo mode, Minimal Glow 9:16 auto 2-line wrap, 3D shadow, In/Out FX & `.lyrics` Presets
-- [x] Scene transitions & multi-slide timeline slideshow across entire playlist
+- [x] Karaoke 2-line Duo mode, Minimal Glow 9:16 auto 2-line wrap, max **80px** font size, direct drag & drop, 3D shadow, In/Out FX & `.lyrics` Presets
+- [x] Scene transitions & multi-slide timeline slideshow across entire playlist (including **Watercolor/Ink Bleed** & **Broad Brush Stroke**)
 - [x] Multi-layer text boxes with automated playlist tracklist generator
 - [x] Audio-reactive Lottie & DotLottie vector animation engine
 - [x] 10-band studio master graphic equalizer & custom preset manager
 - [x] Multi-track audio playlist & continuous background player with smart single-track title handling
 - [x] Multi-format video export (**MP4**, **MOV** QuickTime, **WebM**) & TikTok / Shorts duration presets (15s, 30s, 60s, 90s, 120s, 180s)
 - [x] Multi-project management, JSON backup, and local AutoSave recovery
-- [x] Safe in-app confirmation dialogs, About (`?`) license/author modal & Bilingual EN/VI UI
+- [x] Safe in-app confirmation dialogs, About (`?`) license/GitHub/author modal & Bilingual EN/VI UI
 - [x] **v2.1.0**: Triangle Badge, 7 Animated Badge Border Effects, 2-Column 80% Presets Studio with JSON Import/Export, Lyrics Presets Live Preview & Fixed In/Out Transitions, 3D First-Select Bloom Off & Mobile Icon-Only UI
 - [x] **v2.1.1**: Multi-Layer Overlay Studio (max 6 Image/Video layers, 9-point Anchor, Blend Modes, 4-direction Infinity Scrolling, Simple Mask & 5 Gradient Mask Blending Styles), Lyrics Position Y (0–100%), and SQLite Used Statistic Info with compact counter formatting (`> 10,000`)
+- [x] **v2.3.1**: Split Visualizer 2D & 3D tabs (simultaneous display, 3D drag & drop, Bloom always OFF by default), 3D Exploded Speaker (Three.js + SVG), independent movable Track Details & Cover Art groups, 3 SVG Layer Visual Effects (Feather FX, Peach Blossoms, Autumn Leaves) + Blooming ON/OFF, Ink Bleed & Broad Brush slideshow transitions, Lyrics max 80px font size & drag/drop, and About GitHub Open Source link
 - [ ] Cloud storage export integration (Google Drive / S3)
 - [ ] Server-side batch processing CLI 
 

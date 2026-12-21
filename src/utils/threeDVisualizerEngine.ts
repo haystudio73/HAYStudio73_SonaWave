@@ -3,7 +3,13 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { VisualizerConfig, ThreeDVisualizerSettings } from '../types';
+import {
+  buildExplodedSpeakerRig,
+  updateExplodedSpeakerRig,
+  ExplodedSpeakerRig,
+} from './explodedSpeakerBuilder';
 
 interface PlanetObject {
   name: string;
@@ -112,6 +118,11 @@ class ThreeDVisualizerEngine {
   private roundStarTexture: THREE.Texture | null = null;
   private galaxyBuildSig: string = '';
 
+  // 9. 3D Exploded Multi-Part Speaker (Three.js + SVG)
+  private roomEnvTexture: THREE.Texture | null = null;
+  private speakerRig: ExplodedSpeakerRig | null = null;
+  private speakerNeedsSvgRebuild: boolean = false;
+
   private rotationAngle: number = 0;
   private flowingLightPhase: number = 0;
   private lastTime: number = 0;
@@ -167,6 +178,20 @@ class ThreeDVisualizerEngine {
         });
         this.renderer.setClearColor(0x000000, 0); // Transparent background
         this.renderer.setPixelRatio(1);
+        this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.12;
+
+        // Pre-generate procedural studio reflection map (RoomEnvironment) for metallic PBR visualizers
+        try {
+          const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
+          const roomEnv = new RoomEnvironment();
+          this.roomEnvTexture = pmremGenerator.fromScene(roomEnv, 0.04).texture;
+          roomEnv.dispose();
+          pmremGenerator.dispose();
+        } catch (envErr) {
+          console.warn('ThreeDVisualizerEngine: Could not create RoomEnvironment', envErr);
+        }
 
         // Configure EffectComposer with RenderPass and UnrealBloomPass
         const renderTarget = new THREE.WebGLRenderTarget(width, height, {
@@ -275,6 +300,11 @@ class ThreeDVisualizerEngine {
     this.galaxyStarAngles = null;
     this.galaxyStarSpeeds = null;
     this.galaxyStarArms = null;
+    if (this.speakerRig) {
+      this.speakerRig.dispose();
+      this.speakerRig = null;
+    }
+    this.speakerNeedsSvgRebuild = false;
   }
 
   /**
@@ -1522,6 +1552,18 @@ class ThreeDVisualizerEngine {
     this.visualizerGroup.add(this.galaxyPoints);
   }
 
+  // =========================================================================
+  // 9. 3D Exploded Multi-Part Speaker (Three.js + SVG)
+  // =========================================================================
+  private buildExplodedSpeaker(config: VisualizerConfig, s: ThreeDVisualizerSettings): void {
+    this.clearVisualizerObjects();
+    this.speakerRig = buildExplodedSpeakerRig(config, s, () => {
+      this.speakerNeedsSvgRebuild = true;
+    });
+    this.visualizerGroup.add(this.speakerRig.root);
+    this.speakerNeedsSvgRebuild = false;
+  }
+
   /**
    * Main Render Loop with Audio Spectrum Reactivity & Flowing Light
    */
@@ -1566,6 +1608,9 @@ class ThreeDVisualizerEngine {
     const galaxySig = `${starCount}_${s.galaxyArms || 4}_${s.galaxyRadius || 26}_${s.galaxySpin !== undefined ? s.galaxySpin : 1.25}_${s.galaxyRandomness !== undefined ? s.galaxyRandomness : 0.45}_${v.primaryColor}_${v.secondaryColor}`;
     const needsGalaxyRebuild = type === '3d-spiral-galaxy' && this.galaxyBuildSig !== galaxySig;
 
+    const needsSpeakerRebuild =
+      type === '3d-exploded-speaker' && (!this.speakerRig || this.speakerNeedsSvgRebuild);
+
     // Check if visualizer type changed or not built yet
     if (
       this.currentVisualizerType !== type ||
@@ -1576,7 +1621,8 @@ class ThreeDVisualizerEngine {
       needsFluidRebuild ||
       needsBezierRebuild ||
       needsRayRebuild ||
-      needsGalaxyRebuild
+      needsGalaxyRebuild ||
+      needsSpeakerRebuild
     ) {
       this.currentVisualizerType = type;
       switch (type) {
@@ -1612,11 +1658,18 @@ class ThreeDVisualizerEngine {
           this.galaxyBuildSig = galaxySig;
           this.buildSpiralGalaxy(v, s);
           break;
+        case '3d-exploded-speaker':
+          this.buildExplodedSpeaker(v, s);
+          break;
         default:
           this.clearVisualizerObjects();
           break;
       }
     }
+
+    // Apply studio PBR reflection environment map for metallic speaker assembly
+    this.scene.environment =
+      type === '3d-exploded-speaker' && this.roomEnvTexture ? this.roomEnvTexture : null;
 
     // Delta time calculation
     const dt = Math.min(0.1, this.lastTime > 0 ? currentTime - this.lastTime : 0.016);
@@ -1635,7 +1688,14 @@ class ThreeDVisualizerEngine {
     this.flowingLightPhase += dt * flowSpeed * 3.5;
 
     // Camera angle & positioning
-    const defaultDist = type === '3d-solar-system' ? 44 : (type === '3d-spiral-galaxy' ? 42 : 38);
+    const defaultDist =
+      type === '3d-solar-system'
+        ? 44
+        : type === '3d-spiral-galaxy'
+          ? 42
+          : type === '3d-exploded-speaker'
+            ? 34
+            : 38;
     const camDist = s.cameraDistance || defaultDist;
     const defaultTilt = type === '3d-solar-system' ? 22 : (type === '3d-spiral-galaxy' ? 32 : 0);
     const angleX = (((s.cameraAngleX || 0) + defaultTilt) * Math.PI) / 180;
@@ -2468,6 +2528,31 @@ class ThreeDVisualizerEngine {
 
         posAttr.needsUpdate = true;
         colAttr.needsUpdate = true;
+        break;
+      }
+
+      case '3d-exploded-speaker': {
+        if (!this.speakerRig) break;
+        updateExplodedSpeakerRig(
+          this.speakerRig,
+          dt,
+          currentTime,
+          v,
+          s,
+          freqData,
+          bassIntensity,
+          trebleIntensity,
+          beatIntensity,
+          amp,
+          isFlowingLight,
+          this.flowingLightPhase,
+          flowIntensity
+        );
+        // Sync dynamic rim lights with the speaker's active color transition palette
+        this.pointLight1.color.copy(this.speakerRig.curSecondary);
+        this.pointLight2.color.copy(this.speakerRig.curTertiary);
+        this.pointLight1.intensity = lightInt * (2.2 + beatIntensity * 1.6);
+        this.pointLight2.intensity = lightInt * (2.2 + bassIntensity * 1.4);
         break;
       }
     }

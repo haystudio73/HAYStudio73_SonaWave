@@ -8,6 +8,7 @@ import {
   ParticleColorMode, 
   SnowFlakeType,
   RainDropType,
+  FeatherDirection,
   BackgroundZoomTrigger, 
   BackgroundZoomStyle,
   BackgroundGlitchTrigger,
@@ -47,6 +48,8 @@ import {
   RotateCw,
   Shuffle,
   Feather,
+  Flower2,
+  Leaf,
   Plus,
   Trash2
 } from 'lucide-react';
@@ -99,6 +102,9 @@ const PARTICLE_TYPES: { id: ParticleType; nameVi: string; nameEn: string; icon: 
   { id: 'stars', nameVi: 'Sao lấp lánh', nameEn: 'Twinkling Stars', icon: Star, badgeVi: 'Lấp Lánh ⭐', badgeEn: 'Static Twinkle ⭐' },
   { id: 'fire-embers', nameVi: 'Những hạt lửa', nameEn: 'Fire Embers & Sparks', icon: Sun, badgeVi: 'Lửa & Tro 🔥', badgeEn: 'Embers 🔥' },
   { id: 'butterflies', nameVi: 'Đàn bướm phát sáng', nameEn: 'Butterflies', icon: Feather, badgeVi: 'Mới 🦋', badgeEn: 'Butterflies 🦋' },
+  { id: 'feather', nameVi: 'Lông vũ bay (Feather FX)', nameEn: 'Feather FX', icon: Feather, badgeVi: 'SVG 🪶', badgeEn: 'SVG 🪶' },
+  { id: 'peach-blossom', nameVi: 'Hoa đào rơi', nameEn: 'Peach Blossoms', icon: Flower2, badgeVi: 'SVG 🌸', badgeEn: 'SVG 🌸' },
+  { id: 'autumn-leaf', nameVi: 'Lá vàng rơi', nameEn: 'Autumn Leaves', icon: Leaf, badgeVi: 'SVG 🍁', badgeEn: 'SVG 🍁' },
 ];
 
 const PARTICLE_COLOR_GROUPS = [
@@ -258,6 +264,22 @@ export const BackgroundEffectsTab: React.FC<BackgroundEffectsTabProps> = ({
           butterflyWingSpeed: particles.butterflyWingSpeed,
           butterflyColorVariant: particles.butterflyColorVariant,
           butterflyTrail: particles.butterflyTrail,
+          bloomEnabled: particles.bloomEnabled,
+          bloomIntensity: particles.bloomIntensity,
+          featherSize: particles.featherSize,
+          featherRandomSize: particles.featherRandomSize,
+          featherDirection: particles.featherDirection,
+          featherSway: particles.featherSway,
+          peachSize: particles.peachSize,
+          peachRandomSize: particles.peachRandomSize,
+          peachWindAngle: particles.peachWindAngle,
+          peachRandomWind: particles.peachRandomWind,
+          peachWindSpeed: particles.peachWindSpeed,
+          leafSize: particles.leafSize,
+          leafRandomSize: particles.leafRandomSize,
+          leafWindAngle: particles.leafWindAngle,
+          leafRandomWind: particles.leafRandomWind,
+          leafWindSpeed: particles.leafWindSpeed,
         }
       ];
 
@@ -296,7 +318,7 @@ export const BackgroundEffectsTab: React.FC<BackgroundEffectsTabProps> = ({
   const handleAddLayer = () => {
     if (effectiveLayers.length >= 5) return;
     const usedTypes = effectiveLayers.map(l => l.type);
-    const candidateTypes: ParticleType[] = ['butterflies', 'fire-embers', 'stars', 'dust', 'snow', 'rain', 'rainbow-bubbles', 'hyperspace', 'speed-lines', 'spaghetti', 'spinning-dashes'];
+    const candidateTypes: ParticleType[] = ['peach-blossom', 'autumn-leaf', 'feather', 'butterflies', 'fire-embers', 'stars', 'dust', 'snow', 'rain', 'rainbow-bubbles', 'hyperspace', 'speed-lines', 'spaghetti', 'spinning-dashes'];
     const nextType = candidateTypes.find(t => !usedTypes.includes(t)) || 'butterflies';
     const newLayer = createDefaultParticleLayer(nextType, effectiveLayers.length + 1);
     const updatedLayers = [...effectiveLayers, newLayer];
@@ -1135,7 +1157,7 @@ export const BackgroundEffectsTab: React.FC<BackgroundEffectsTabProps> = ({
               {/* Particle Types Selection Grid for active layer */}
               <div>
                 <span className="text-xs text-neutral-300 font-medium block mb-1.5">
-                  {isVi ? 'Kiểu hiệu ứng hạt của lớp này (11 Effects)' : 'Layer Visual Effect (11 Effects)'}
+                  {isVi ? 'Kiểu hiệu ứng hạt của lớp này (14 Effects)' : 'Layer Visual Effect (14 Effects)'}
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
                   {PARTICLE_TYPES.map((pt) => {
@@ -1145,7 +1167,30 @@ export const BackgroundEffectsTab: React.FC<BackgroundEffectsTabProps> = ({
                       <button
                         key={pt.id}
                         type="button"
-                        onClick={() => updateActiveLayer({ type: pt.id })}
+                        onClick={() => {
+                          if (pt.id === 'feather') {
+                            updateActiveLayer({
+                              type: pt.id,
+                              color: activeLayer.type === 'feather' ? activeLayer.color : '#ffffff',
+                              featherRandomSize: activeLayer.featherRandomSize ?? true,
+                              randomSize: true,
+                            });
+                          } else if (pt.id === 'peach-blossom') {
+                            updateActiveLayer({
+                              type: pt.id,
+                              peachRandomSize: activeLayer.peachRandomSize ?? true,
+                              randomSize: true,
+                            });
+                          } else if (pt.id === 'autumn-leaf') {
+                            updateActiveLayer({
+                              type: pt.id,
+                              leafRandomSize: activeLayer.leafRandomSize ?? true,
+                              randomSize: true,
+                            });
+                          } else {
+                            updateActiveLayer({ type: pt.id });
+                          }
+                        }}
                         className={`p-2.5 rounded-xl text-left border transition-all cursor-pointer relative ${
                           isSelected 
                             ? 'bg-amber-500/20 border-amber-500/60 text-white' 
@@ -1311,7 +1356,15 @@ export const BackgroundEffectsTab: React.FC<BackgroundEffectsTabProps> = ({
                   <input
                     type="checkbox"
                     checked={currentLayer.randomSize || false}
-                    onChange={(e) => updateLayer({ randomSize: e.target.checked })}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      updateLayer({
+                        randomSize: checked,
+                        ...(currentLayer.type === 'feather' ? { featherRandomSize: checked } : {}),
+                        ...(currentLayer.type === 'peach-blossom' ? { peachRandomSize: checked } : {}),
+                        ...(currentLayer.type === 'autumn-leaf' ? { leafRandomSize: checked } : {}),
+                      });
+                    }}
                     className="rounded text-amber-500 focus:ring-amber-500 bg-neutral-800 border-neutral-700 cursor-pointer"
                   />
                   <div>
@@ -1323,6 +1376,71 @@ export const BackgroundEffectsTab: React.FC<BackgroundEffectsTabProps> = ({
                     </span>
                   </div>
                 </label>
+
+                {/* Universal Hào Quang Phát Sáng (Blooming ON/OFF) for ALL Layer Visual Effects */}
+                <div className="bg-amber-950/20 border border-amber-500/30 rounded-xl p-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                        currentLayer.bloomEnabled
+                          ? 'bg-amber-400/25 text-amber-300 border border-amber-400/50'
+                          : 'bg-neutral-900 text-neutral-500 border border-neutral-800'
+                      }`}>
+                        <Sparkles className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-xs font-bold text-neutral-100 block">
+                          {isVi ? 'Hào Quang Phát Sáng (Blooming)' : 'Luminous Blooming Glow (Blooming)'}
+                        </span>
+                        <span className="text-[10px] text-neutral-400 block">
+                          {isVi
+                            ? 'Bật/tắt hào quang phát sáng quang học cho hiệu ứng đang chọn trong Layer'
+                            : 'Toggle soft optical bloom halo for any effect in this Visual Layer'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(currentLayer.bloomEnabled)}
+                      onClick={() => updateLayer({ bloomEnabled: !currentLayer.bloomEnabled })}
+                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
+                        currentLayer.bloomEnabled
+                          ? 'bg-amber-500 border-amber-400'
+                          : 'bg-neutral-800 border-neutral-700'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                          currentLayer.bloomEnabled ? 'translate-x-5' : 'translate-x-1'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {currentLayer.bloomEnabled && (
+                    <div className="pt-2 border-t border-amber-500/20">
+                      <div className="flex justify-between text-xs mb-1">
+                        <span className="text-neutral-300">
+                          {isVi ? 'Cường độ Hào Quang (Bloom Intensity)' : 'Bloom Glow Intensity'}
+                        </span>
+                        <span className="text-amber-300 font-mono font-bold">
+                          {Math.round((currentLayer.bloomIntensity ?? 1.0) * 100)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.3}
+                        max={2.2}
+                        step={0.1}
+                        value={currentLayer.bloomIntensity ?? 1.0}
+                        onChange={(e) => updateLayer({ bloomIntensity: parseFloat(e.target.value) })}
+                        className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-amber-400"
+                      />
+                    </div>
+                  )}
+                </div>
 
                 {/* Curated Color Groups for Primary Particle Color */}
                 <div className="pt-2 border-t border-neutral-800/80 space-y-3">
@@ -2290,6 +2408,409 @@ export const BackgroundEffectsTab: React.FC<BackgroundEffectsTabProps> = ({
                         </span>
                       </div>
                     </label>
+                  </div>
+                )}
+
+                {/* J. LÔNG VŨ BAY (FEATHER FX - SVG) */}
+                {currentLayer.type === 'feather' && (
+                  <div className="bg-slate-900/40 border border-slate-400/30 rounded-xl p-3.5 space-y-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-slate-200 font-bold text-xs uppercase tracking-wider">
+                        <Feather className="w-4 h-4 text-sky-300" />
+                        <span>{isVi ? 'Tùy Chỉnh Riêng: Feather FX (Lông Vũ SVG)' : 'Feather FX Specific Settings (SVG)'}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <img src="/assets/particles/feather-1.svg" alt="Feather 1" className="w-6 h-6 object-contain opacity-90" />
+                        <img src="/assets/particles/feather-2.svg" alt="Feather 2" className="w-6 h-6 object-contain opacity-90" />
+                      </div>
+                    </div>
+
+                    {/* Hướng bay lông vũ */}
+                    <div>
+                      <span className="text-xs text-neutral-300 font-medium block mb-1.5">
+                        {isVi ? 'Hướng bay lông vũ (Flight Direction)' : 'Flight Direction'}
+                      </span>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {(
+                          [
+                            { id: 'fall-down', labelVi: '↓ Rơi Xuống Nhẹ', labelEn: '↓ Gentle Fall' },
+                            { id: 'float-up', labelVi: '↑ Bay Lên Bồng Bềnh', labelEn: '↑ Float Up' },
+                            { id: 'left-to-right', labelVi: '→ Bay Sang Phải', labelEn: '→ Left to Right' },
+                            { id: 'right-to-left', labelVi: '← Bay Sang Trái', labelEn: '← Right to Left' },
+                            { id: 'diagonal-br', labelVi: '↘ Chéo Xuống Phải', labelEn: '↘ Diagonal Right' },
+                            { id: 'diagonal-bl', labelVi: '↙ Chéo Xuống Trái', labelEn: '↙ Diagonal Left' },
+                            { id: 'random', labelVi: '🎲 Bay Ngẫu Nhiên 360°', labelEn: '🎲 Random 360°' },
+                          ] as { id: FeatherDirection; labelVi: string; labelEn: string }[]
+                        ).map((dir) => {
+                          const isSelected = (currentLayer.featherDirection || 'fall-down') === dir.id;
+                          return (
+                            <button
+                              key={dir.id}
+                              type="button"
+                              onClick={() => updateLayer({ featherDirection: dir.id })}
+                              className={`py-2 px-2 rounded-xl text-xs font-medium border text-center transition-all cursor-pointer ${
+                                isSelected
+                                  ? 'bg-sky-500/25 border-sky-400 text-white'
+                                  : 'bg-neutral-950/60 border-neutral-800 text-neutral-400 hover:border-neutral-700'
+                              }`}
+                            >
+                              {isVi ? dir.labelVi : dir.labelEn}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Quick Feather Tint Colors */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs text-neutral-300 font-medium">
+                        {isVi ? 'Màu lông vũ:' : 'Feather Tint:'}
+                      </span>
+                      {[
+                        { hex: '#ffffff', labelVi: 'Trắng Ngọc', labelEn: 'Pearl White' },
+                        { hex: '#fbcfe8', labelVi: 'Hồng Phấn', labelEn: 'Soft Pink' },
+                        { hex: '#fde047', labelVi: 'Vàng Kim', labelEn: 'Golden' },
+                        { hex: '#bae6fd', labelVi: 'Xanh Băng', labelEn: 'Ice Blue' },
+                        { hex: '#e9d5ff', labelVi: 'Tím Mơ', labelEn: 'Lavender' },
+                      ].map((tint) => (
+                        <button
+                          key={tint.hex}
+                          type="button"
+                          onClick={() => updateLayer({ color: tint.hex })}
+                          className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] transition-all cursor-pointer ${
+                            currentLayer.color.toLowerCase() === tint.hex
+                              ? 'bg-sky-500/20 border-sky-400 text-white font-semibold'
+                              : 'bg-neutral-950/60 border-neutral-800 text-neutral-400 hover:border-neutral-700'
+                          }`}
+                        >
+                          <span className="w-3 h-3 rounded-full border border-neutral-600" style={{ backgroundColor: tint.hex }} />
+                          <span>{isVi ? tint.labelVi : tint.labelEn}</span>
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Feather Size, Opacity & Sway Sliders */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-neutral-300">{isVi ? 'Kích thước lông vũ' : 'Feather Size'}</span>
+                          <span className="text-sky-300 font-mono font-bold">{currentLayer.featherSize ?? 36}px</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={14}
+                          max={72}
+                          step={1}
+                          value={currentLayer.featherSize ?? 36}
+                          onChange={(e) => updateLayer({ featherSize: parseInt(e.target.value) })}
+                          className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-sky-400"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-neutral-300">{isVi ? 'Độ trong suốt' : 'Opacity'}</span>
+                          <span className="text-sky-300 font-mono font-bold">
+                            {Math.round((currentLayer.opacity ?? 0.85) * 100)}%
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0.1}
+                          max={1.0}
+                          step={0.05}
+                          value={currentLayer.opacity ?? 0.85}
+                          onChange={(e) => updateLayer({ opacity: parseFloat(e.target.value) })}
+                          className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-sky-400"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-neutral-300">{isVi ? 'Độ đung đưa lượn sóng' : 'Glide Sway'}</span>
+                          <span className="text-sky-300 font-mono font-bold">{currentLayer.featherSway ?? 55}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={5}
+                          value={currentLayer.featherSway ?? 55}
+                          onChange={(e) => updateLayer({ featherSway: parseInt(e.target.value) })}
+                          className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-sky-400"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Random Size Toggle */}
+                    <label className="flex items-center gap-2.5 bg-neutral-950/60 p-2.5 rounded-xl border border-neutral-800 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={currentLayer.featherRandomSize !== false}
+                        onChange={(e) => updateLayer({ featherRandomSize: e.target.checked, randomSize: e.target.checked })}
+                        className="rounded text-sky-400 focus:ring-sky-400 bg-neutral-800 border-neutral-700 cursor-pointer"
+                      />
+                      <div>
+                        <span className="text-xs font-semibold text-neutral-200 block">
+                          {isVi ? 'Kích thước lông vũ ngẫu nhiên (Random Size)' : 'Randomize Feather Sizes'}
+                        </span>
+                        <span className="text-[10px] text-neutral-400">
+                          {isVi ? 'Lông vũ lớn nhỏ xen kẽ tạo chiều sâu bồng bềnh tự nhiên' : 'Varies feather scales naturally for atmospheric depth'}
+                        </span>
+                      </div>
+                    </label>
+                  </div>
+                )}
+
+                {/* K. HOA ĐÀO RƠI (PEACH BLOSSOMS - SVG) */}
+                {currentLayer.type === 'peach-blossom' && (
+                  <div className="bg-rose-950/20 border border-rose-500/30 rounded-xl p-3.5 space-y-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-rose-300 font-bold text-xs uppercase tracking-wider">
+                        <Flower2 className="w-4 h-4 text-rose-400" />
+                        <span>{isVi ? 'Tùy Chỉnh Riêng: Hoa Đào Rơi (SVG)' : 'Peach Blossoms Specific Settings (SVG)'}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <img src="/assets/particles/peach-blossom-1.svg" alt="Hoa Đào 1" className="w-6 h-6 object-contain" />
+                        <img src="/assets/particles/peach-blossom-2.svg" alt="Hoa Đào 2" className="w-6 h-6 object-contain" />
+                        <img src="/assets/particles/peach-petal.svg" alt="Cánh Đào" className="w-5 h-5 object-contain" />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-neutral-300">{isVi ? 'Kích thước hoa đào' : 'Blossom Size'}</span>
+                          <span className="text-rose-400 font-mono font-bold">{currentLayer.peachSize ?? 28}px</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={14}
+                          max={64}
+                          step={1}
+                          value={currentLayer.peachSize ?? 28}
+                          onChange={(e) => updateLayer({ peachSize: parseInt(e.target.value) })}
+                          className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-rose-500"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-neutral-300">{isVi ? 'Hướng gió thổi (Góc gió)' : 'Wind Direction Angle'}</span>
+                          <span className="text-rose-400 font-mono font-bold">
+                            {currentLayer.peachRandomWind ? (isVi ? 'Ngẫu nhiên' : 'Random') : `${currentLayer.peachWindAngle ?? 18}°`}
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={-60}
+                          max={60}
+                          step={1}
+                          disabled={Boolean(currentLayer.peachRandomWind)}
+                          value={currentLayer.peachWindAngle ?? 18}
+                          onChange={(e) => updateLayer({ peachWindAngle: parseInt(e.target.value) })}
+                          className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-rose-500 disabled:opacity-40"
+                        />
+                        <div className="flex items-center gap-1.5 mt-1.5">
+                          {[
+                            { labelVi: '↖ Gió Trái (-30°)', labelEn: '↖ Left (-30°)', val: -30 },
+                            { labelVi: '↓ Thẳng (0°)', labelEn: '↓ Straight (0°)', val: 0 },
+                            { labelVi: '↗ Gió Phải (+30°)', labelEn: '↗ Right (+30°)', val: 30 },
+                          ].map((w) => (
+                            <button
+                              key={w.val}
+                              type="button"
+                              onClick={() => updateLayer({ peachWindAngle: w.val, peachRandomWind: false })}
+                              className={`px-2 py-0.5 rounded text-[10px] font-medium border transition-all cursor-pointer ${
+                                !currentLayer.peachRandomWind && (currentLayer.peachWindAngle ?? 18) === w.val
+                                  ? 'bg-rose-500/30 border-rose-400 text-white'
+                                  : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:text-white'
+                              }`}
+                            >
+                              {isVi ? w.labelVi : w.labelEn}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between text-xs mb-1">
+                        <span className="text-neutral-300">{isVi ? 'Cường độ gió thổi' : 'Wind Gust Strength'}</span>
+                        <span className="text-rose-400 font-mono font-bold">{(currentLayer.peachWindSpeed ?? 1.0).toFixed(1)}x</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.2}
+                        max={3.0}
+                        step={0.1}
+                        value={currentLayer.peachWindSpeed ?? 1.0}
+                        onChange={(e) => updateLayer({ peachWindSpeed: parseFloat(e.target.value) })}
+                        className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-rose-500"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <label className="flex items-start gap-2.5 bg-neutral-950/60 p-2.5 rounded-xl border border-neutral-800 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={currentLayer.peachRandomSize !== false}
+                          onChange={(e) => updateLayer({ peachRandomSize: e.target.checked, randomSize: e.target.checked })}
+                          className="mt-0.5 rounded text-rose-500 focus:ring-rose-500 bg-neutral-800 border-neutral-700 cursor-pointer"
+                        />
+                        <div>
+                          <span className="text-xs font-semibold text-neutral-200 block">
+                            {isVi ? 'Size hoa đào ngẫu nhiên' : 'Randomize Blossom Sizes'}
+                          </span>
+                          <span className="text-[10px] text-neutral-400">
+                            {isVi ? 'Bông hoa lớn nhỏ và cánh đơn rơi xen kẽ tự nhiên' : 'Mixes large foreground blossoms with fine petals'}
+                          </span>
+                        </div>
+                      </label>
+
+                      <label className="flex items-start gap-2.5 bg-neutral-950/60 p-2.5 rounded-xl border border-neutral-800 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(currentLayer.peachRandomWind)}
+                          onChange={(e) => updateLayer({ peachRandomWind: e.target.checked })}
+                          className="mt-0.5 rounded text-rose-500 focus:ring-rose-500 bg-neutral-800 border-neutral-700 cursor-pointer"
+                        />
+                        <div>
+                          <span className="text-xs font-semibold text-neutral-200 block">
+                            {isVi ? 'Hướng gió ngẫu nhiên (Gió xuân)' : 'Random Shifting Wind'}
+                          </span>
+                          <span className="text-[10px] text-neutral-400">
+                            {isVi ? 'Gió tự đổi hướng trái/phải theo từng đợt dịu nhẹ' : 'Organic spring gusts changing direction smoothly'}
+                          </span>
+                        </div>
+                      </label>
+                    </div>
+                  </div>
+                )}
+
+                {/* L. LÁ VÀNG RƠI (AUTUMN LEAVES - SVG) */}
+                {currentLayer.type === 'autumn-leaf' && (
+                  <div className="bg-amber-950/20 border border-amber-500/30 rounded-xl p-3.5 space-y-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-amber-300 font-bold text-xs uppercase tracking-wider">
+                        <Leaf className="w-4 h-4 text-amber-400" />
+                        <span>{isVi ? 'Tùy Chỉnh Riêng: Lá Vàng Rơi (SVG)' : 'Autumn Leaves Specific Settings (SVG)'}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <img src="/assets/particles/autumn-leaf-1.svg" alt="Lá Phong Vàng" className="w-6 h-6 object-contain" />
+                        <img src="/assets/particles/autumn-leaf-2.svg" alt="Lá Thu Cam" className="w-6 h-6 object-contain" />
+                        <img src="/assets/particles/autumn-leaf-3.svg" alt="Lá Ngân Hạnh" className="w-6 h-6 object-contain" />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-neutral-300">{isVi ? 'Kích thước lá vàng' : 'Leaf Size'}</span>
+                          <span className="text-amber-400 font-mono font-bold">{currentLayer.leafSize ?? 34}px</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={16}
+                          max={68}
+                          step={1}
+                          value={currentLayer.leafSize ?? 34}
+                          onChange={(e) => updateLayer({ leafSize: parseInt(e.target.value) })}
+                          className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-amber-500"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-neutral-300">{isVi ? 'Hướng gió thổi (Góc gió)' : 'Wind Direction Angle'}</span>
+                          <span className="text-amber-400 font-mono font-bold">
+                            {currentLayer.leafRandomWind ? (isVi ? 'Ngẫu nhiên' : 'Random') : `${currentLayer.leafWindAngle ?? 22}°`}
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={-60}
+                          max={60}
+                          step={1}
+                          disabled={Boolean(currentLayer.leafRandomWind)}
+                          value={currentLayer.leafWindAngle ?? 22}
+                          onChange={(e) => updateLayer({ leafWindAngle: parseInt(e.target.value) })}
+                          className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-amber-500 disabled:opacity-40"
+                        />
+                        <div className="flex items-center gap-1.5 mt-1.5">
+                          {[
+                            { labelVi: '↖ Gió Trái (-30°)', labelEn: '↖ Left (-30°)', val: -30 },
+                            { labelVi: '↓ Thẳng (0°)', labelEn: '↓ Straight (0°)', val: 0 },
+                            { labelVi: '↗ Gió Phải (+30°)', labelEn: '↗ Right (+30°)', val: 30 },
+                          ].map((w) => (
+                            <button
+                              key={w.val}
+                              type="button"
+                              onClick={() => updateLayer({ leafWindAngle: w.val, leafRandomWind: false })}
+                              className={`px-2 py-0.5 rounded text-[10px] font-medium border transition-all cursor-pointer ${
+                                !currentLayer.leafRandomWind && (currentLayer.leafWindAngle ?? 22) === w.val
+                                  ? 'bg-amber-500/30 border-amber-400 text-white'
+                                  : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:text-white'
+                              }`}
+                            >
+                              {isVi ? w.labelVi : w.labelEn}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between text-xs mb-1">
+                        <span className="text-neutral-300">{isVi ? 'Cường độ gió thu' : 'Autumn Wind Strength'}</span>
+                        <span className="text-amber-400 font-mono font-bold">{(currentLayer.leafWindSpeed ?? 1.0).toFixed(1)}x</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.2}
+                        max={3.0}
+                        step={0.1}
+                        value={currentLayer.leafWindSpeed ?? 1.0}
+                        onChange={(e) => updateLayer({ leafWindSpeed: parseFloat(e.target.value) })}
+                        className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-amber-500"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <label className="flex items-start gap-2.5 bg-neutral-950/60 p-2.5 rounded-xl border border-neutral-800 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={currentLayer.leafRandomSize !== false}
+                          onChange={(e) => updateLayer({ leafRandomSize: e.target.checked, randomSize: e.target.checked })}
+                          className="mt-0.5 rounded text-amber-500 focus:ring-amber-500 bg-neutral-800 border-neutral-700 cursor-pointer"
+                        />
+                        <div>
+                          <span className="text-xs font-semibold text-neutral-200 block">
+                            {isVi ? 'Size lá vàng ngẫu nhiên' : 'Randomize Leaf Sizes'}
+                          </span>
+                          <span className="text-[10px] text-neutral-400">
+                            {isVi ? 'Lá phong, lá ngân hạnh lớn nhỏ chao lượn có chiều sâu' : 'Mixes maple, birch & ginkgo leaf sizes naturally'}
+                          </span>
+                        </div>
+                      </label>
+
+                      <label className="flex items-start gap-2.5 bg-neutral-950/60 p-2.5 rounded-xl border border-neutral-800 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(currentLayer.leafRandomWind)}
+                          onChange={(e) => updateLayer({ leafRandomWind: e.target.checked })}
+                          className="mt-0.5 rounded text-amber-500 focus:ring-amber-500 bg-neutral-800 border-neutral-700 cursor-pointer"
+                        />
+                        <div>
+                          <span className="text-xs font-semibold text-neutral-200 block">
+                            {isVi ? 'Hướng gió ngẫu nhiên (Gió thu)' : 'Random Shifting Wind'}
+                          </span>
+                          <span className="text-[10px] text-neutral-400">
+                            {isVi ? 'Cơn gió thu tự đổi hướng thổi lá chao đảo tự nhiên' : 'Dynamic autumn gusts sweeping leaves left & right'}
+                          </span>
+                        </div>
+                      </label>
+                    </div>
                   </div>
                 )}
 

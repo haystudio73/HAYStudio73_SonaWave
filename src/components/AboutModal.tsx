@@ -25,7 +25,7 @@ interface AboutModalProps {
   usageStats?: UsageStats | null;
 }
 
-export const APP_VERSION = '2.1.1';
+export const APP_VERSION = '2.3.1';
 
 export const AboutModal: React.FC<AboutModalProps> = ({
   isOpen,
@@ -141,6 +141,28 @@ export const AboutModal: React.FC<AboutModalProps> = ({
                   : 'Built with open-source libraries: React, TypeScript, Vite, Tailwind CSS, Express, SQLite, Three.js (WebGL), Lucide Icons, Lottie Web / dotLottie, fflate & Canvas 2D Engine.'}
               </p>
             </div>
+
+            <a
+              href="https://github.com/haystudio73/HAYStudio73_SonaWave"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between gap-2 p-3 rounded-xl bg-emerald-950/30 hover:bg-emerald-900/40 border border-emerald-500/30 hover:border-emerald-400/60 transition-all group"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                  <Code2 className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-xs font-bold text-emerald-200 block">
+                    {isVi ? 'Mã Nguồn Mở trên GitHub' : 'GitHub Open Source Repository'}
+                  </span>
+                  <span className="text-[10px] text-emerald-300/75 truncate block font-mono">
+                    github.com/haystudio73/HAYStudio73_SonaWave
+                  </span>
+                </div>
+              </div>
+              <ExternalLink className="w-3.5 h-3.5 text-emerald-400 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform shrink-0" />
+            </a>
           </div>
 
           {/* Author Info */}

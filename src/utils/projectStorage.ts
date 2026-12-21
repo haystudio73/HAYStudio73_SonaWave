@@ -18,6 +18,7 @@ import {
 } from '../types';
 import {
   DEFAULT_VISUALIZER,
+  DEFAULT_VISUALIZER_3D,
   DEFAULT_LYRICS,
   DEFAULT_BACKGROUND,
   DEFAULT_PARTICLES,
@@ -38,6 +39,7 @@ export interface SavedProject {
   updatedAt: number;
   aspectRatio: AspectRatio;
   visualizer: VisualizerConfig;
+  visualizer3D?: VisualizerConfig;
   lyricsConfig: LyricsConfig;
   lyricsData: LyricLine[];
   background: BackgroundConfig;
@@ -131,6 +133,7 @@ export function getSavedProjects(): SavedProject[] {
       ...p,
       track: p.track ? { ...DEFAULT_TRACK, ...p.track } : { ...DEFAULT_TRACK },
       visualizer: p.visualizer ? { ...DEFAULT_VISUALIZER, ...p.visualizer } : { ...DEFAULT_VISUALIZER },
+      visualizer3D: p.visualizer3D ? { ...DEFAULT_VISUALIZER_3D, ...p.visualizer3D } : undefined,
       lyricsConfig: p.lyricsConfig ? { ...DEFAULT_LYRICS, ...p.lyricsConfig } : { ...DEFAULT_LYRICS },
       background: p.background ? { ...DEFAULT_BACKGROUND, ...p.background } : { ...DEFAULT_BACKGROUND },
       particles: p.particles ? { ...DEFAULT_PARTICLES, ...p.particles } : { ...DEFAULT_PARTICLES },
@@ -291,6 +294,7 @@ export function getAutoSave(): SavedProject | null {
       ...parsed,
       track: parsed.track ? { ...DEFAULT_TRACK, ...parsed.track } : { ...DEFAULT_TRACK },
       visualizer: parsed.visualizer ? { ...DEFAULT_VISUALIZER, ...parsed.visualizer } : { ...DEFAULT_VISUALIZER },
+      visualizer3D: parsed.visualizer3D ? { ...DEFAULT_VISUALIZER_3D, ...parsed.visualizer3D } : undefined,
       lyricsConfig: parsed.lyricsConfig ? { ...DEFAULT_LYRICS, ...parsed.lyricsConfig } : { ...DEFAULT_LYRICS },
       background: parsed.background ? { ...DEFAULT_BACKGROUND, ...parsed.background } : { ...DEFAULT_BACKGROUND },
       particles: parsed.particles ? { ...DEFAULT_PARTICLES, ...parsed.particles } : { ...DEFAULT_PARTICLES },
@@ -357,6 +361,7 @@ export function importProjectFromJSON(file: File): Promise<SavedProject> {
           updatedAt: Date.now(),
           aspectRatio: parsed.aspectRatio || '9:16',
           visualizer: { ...DEFAULT_VISUALIZER, ...parsed.visualizer },
+          visualizer3D: parsed.visualizer3D ? { ...DEFAULT_VISUALIZER_3D, ...parsed.visualizer3D } : undefined,
           lyricsConfig: { ...DEFAULT_LYRICS, ...parsed.lyricsConfig },
           lyricsData: Array.isArray(parsed.lyricsData)
             ? parsed.lyricsData

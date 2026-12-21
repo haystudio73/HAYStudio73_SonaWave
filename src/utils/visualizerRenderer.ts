@@ -136,6 +136,18 @@ export class VisualizerRenderer {
   private grainNoiseCanvas: HTMLCanvasElement | null = null;
   private grainNoiseCtx: CanvasRenderingContext2D | null = null;
 
+  // Artistic Slideshow Transition Offscreen Buffers (Ink Bleed & Broad Brush)
+  private transitionLayerCanvas: HTMLCanvasElement | null = null;
+  private transitionLayerCtx: CanvasRenderingContext2D | null = null;
+  private transitionMaskCanvas: HTMLCanvasElement | null = null;
+  private transitionMaskCtx: CanvasRenderingContext2D | null = null;
+
+  // Universal Layer Visual Effect Blooming Offscreen Buffer & SVG Particle Sprite Caches
+  private particleBloomCanvas: HTMLCanvasElement | null = null;
+  private particleBloomCtx: CanvasRenderingContext2D | null = null;
+  private svgParticleCache: Map<string, HTMLImageElement> = new Map();
+  private tintedSvgCache: Map<string, HTMLCanvasElement> = new Map();
+
   // High Performance Render Path (Simplifies particle calculations and canvas drawing for lower-end devices during editing)
   private highPerformanceMode = false;
 
@@ -1203,9 +1215,12 @@ export class VisualizerRenderer {
     const needBlur = bg.blur > 0;
     const needBri = bg.brightness !== undefined && bg.brightness !== 100;
     const needCon = bg.contrast !== undefined && bg.contrast !== 100;
-    if (needBlur || needBri || needCon) {
-      const safeBlur = this.highPerformanceMode ? Math.min(bg.blur, 10) : bg.blur;
-      ctx.filter = `blur(${safeBlur}px) brightness(${bg.brightness ?? 100}%) contrast(${bg.contrast ?? 100}%)`;
+    const bgFilter =
+      needBlur || needBri || needCon
+        ? `blur(${this.highPerformanceMode ? Math.min(bg.blur, 10) : bg.blur}px) brightness(${bg.brightness ?? 100}%) contrast(${bg.contrast ?? 100}%)`
+        : 'none';
+    if (bgFilter !== 'none') {
+      ctx.filter = bgFilter;
     }
 
     const fromSlide = transitionState?.fromSlide;
@@ -1339,9 +1354,635 @@ export class VisualizerRenderer {
         ctx.restore();
         break;
       }
+
+      case 'ink-bleed': {
+        // Draw outgoing slide as base
+        ctx.save();
+        this.drawSlideItem(ctx, fromSlide, fromImg, width, height, bg, fromKb.scale, fromKb.panX, fromKb.panY, fromElapsed);
+        ctx.restore();
+
+        const seed = ((fromIdx + 1) * 7919 + (toIdx + 1) * 104729 + 1337) >>> 0;
+        this.renderInkBleedTransition(
+          ctx,
+          width,
+          height,
+          p,
+          seed,
+          bgFilter,
+          (layerCtx) => {
+            this.drawSlideItem(layerCtx, toSlide, toImg, width, height, bg, toKb.scale, toKb.panX, toKb.panY, toElapsed);
+          }
+        );
+        break;
+      }
+
+      case 'broad-brush': {
+        // Draw outgoing slide as base
+        ctx.save();
+        this.drawSlideItem(ctx, fromSlide, fromImg, width, height, bg, fromKb.scale, fromKb.panX, fromKb.panY, fromElapsed);
+        ctx.restore();
+
+        const seed = ((fromIdx + 1) * 9973 + (toIdx + 1) * 5381 + 4242) >>> 0;
+        this.renderBroadBrushTransition(
+          ctx,
+          width,
+          height,
+          p,
+          seed,
+          bgFilter,
+          (layerCtx) => {
+            this.drawSlideItem(layerCtx, toSlide, toImg, width, height, bg, toKb.scale, toKb.panX, toKb.panY, toElapsed);
+          }
+        );
+        break;
+      }
     }
 
     ctx.filter = 'none';
+    ctx.restore();
+  }
+
+  /**
+   * Ensure reusable offscreen canvases for artistic slideshow transitions (Ink Bleed & Broad Brush)
+   */
+  private ensureTransitionBuffers(width: number, height: number): boolean {
+    if (typeof document === 'undefined' || width <= 0 || height <= 0) return false;
+    if (!this.transitionLayerCanvas) {
+      this.transitionLayerCanvas = document.createElement('canvas');
+      this.transitionLayerCtx = this.transitionLayerCanvas.getContext('2d', { willReadFrequently: false });
+    }
+    if (this.transitionLayerCanvas.width !== width || this.transitionLayerCanvas.height !== height) {
+      this.transitionLayerCanvas.width = width;
+      this.transitionLayerCanvas.height = height;
+    }
+
+    if (!this.transitionMaskCanvas) {
+      this.transitionMaskCanvas = document.createElement('canvas');
+      this.transitionMaskCtx = this.transitionMaskCanvas.getContext('2d', { willReadFrequently: false });
+    }
+    if (this.transitionMaskCanvas.width !== width || this.transitionMaskCanvas.height !== height) {
+      this.transitionMaskCanvas.width = width;
+      this.transitionMaskCanvas.height = height;
+    }
+
+    return Boolean(this.transitionLayerCtx && this.transitionMaskCtx);
+  }
+
+  /**
+   * Deterministic Mulberry32 PRNG so scrubbing & exporting always produce identical frames
+   */
+  private createSeededRng(seed: number): () => number {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /**
+   * Traces an organic multi-harmonic watercolor/ink blot contour using smooth quadratic curves
+   */
+  private traceOrganicInkContour(
+    targetCtx: CanvasContext2D,
+    cx: number,
+    cy: number,
+    baseRadius: number,
+    phases: [number, number, number, number, number],
+    majorAxis: number,
+    stretchAmp: number,
+    localP: number,
+    steps: number,
+    phaseShift = 0
+  ) {
+    if (baseRadius <= 0.5) return;
+    // Softly relax sharp lobes near full expansion so corners fill organically
+    const lobeScale = 1 - Math.max(0, (localP - 0.72) / 0.28) * 0.35;
+    const ptsX: number[] = new Array(steps);
+    const ptsY: number[] = new Array(steps);
+
+    for (let i = 0; i < steps; i++) {
+      const theta = (i / steps) * Math.PI * 2;
+      const w1 = Math.sin(theta * 3 + phases[0] + phaseShift + localP * 0.85) * 0.16;
+      const w2 = Math.sin(theta * 5 + phases[1] - phaseShift * 0.7 - localP * 1.05) * 0.11;
+      const w3 = Math.sin(theta * 7 + phases[2] + localP * 0.55) * 0.072;
+      const w4 = Math.sin(theta * 11 + phases[3] - localP * 0.4) * 0.042;
+      const w5 = Math.sin(theta * 15 + phases[4]) * 0.024;
+      const stretch = 1 + Math.cos(2 * (theta - majorAxis)) * stretchAmp;
+      const r = baseRadius * stretch * (1 + (w1 + w2 + w3 + w4 + w5) * lobeScale);
+      ptsX[i] = cx + Math.cos(theta) * r;
+      ptsY[i] = cy + Math.sin(theta) * r;
+    }
+
+    targetCtx.beginPath();
+    const lastIdx = steps - 1;
+    const startMidX = (ptsX[lastIdx] + ptsX[0]) * 0.5;
+    const startMidY = (ptsY[lastIdx] + ptsY[0]) * 0.5;
+    targetCtx.moveTo(startMidX, startMidY);
+    for (let i = 0; i < steps; i++) {
+      const next = (i + 1) % steps;
+      const midX = (ptsX[i] + ptsX[next]) * 0.5;
+      const midY = (ptsY[i] + ptsY[next]) * 0.5;
+      targetCtx.quadraticCurveTo(ptsX[i], ptsY[i], midX, midY);
+    }
+    targetCtx.closePath();
+  }
+
+  /**
+   * Watercolor / Ink Bleed (Vệt màu nước / mực loang) Transition
+   * Multi-origin capillary blooms with feathered wet-edge diffusion, satellite droplets & pigment rim
+   */
+  private renderInkBleedTransition(
+    ctx: CanvasContext2D,
+    width: number,
+    height: number,
+    progress: number,
+    seed: number,
+    bgFilter: string,
+    drawIncoming: (layerCtx: CanvasContext2D) => void
+  ) {
+    if (progress <= 0.0005) return;
+    if (!this.ensureTransitionBuffers(width, height)) {
+      ctx.save();
+      ctx.globalAlpha = progress;
+      drawIncoming(ctx);
+      ctx.restore();
+      return;
+    }
+
+    const layerCtx = this.transitionLayerCtx!;
+    const maskCtx = this.transitionMaskCtx!;
+    const rng = this.createSeededRng(seed);
+    const diag = Math.hypot(width, height);
+    const steps = this.highPerformanceMode ? 40 : 60;
+
+    // 1. Render incoming slide cleanly onto offscreen layer with active background filter
+    layerCtx.save();
+    layerCtx.clearRect(0, 0, width, height);
+    if (bgFilter !== 'none') {
+      layerCtx.filter = bgFilter;
+    }
+    drawIncoming(layerCtx);
+    layerCtx.filter = 'none';
+    layerCtx.restore();
+
+    // 2. Build deterministic multi-origin watercolor/ink blooms covering center, mid-field & corners
+    interface InkBloom {
+      cx: number;
+      cy: number;
+      start: number;
+      end: number;
+      maxR: number;
+      phases: [number, number, number, number, number];
+      majorAxis: number;
+      stretchAmp: number;
+      droplets: Array<{ angle: number; distFactor: number; sizeFactor: number; phase: number }>;
+    }
+
+    const makePhases = (): [number, number, number, number, number] => [
+      rng() * Math.PI * 2,
+      rng() * Math.PI * 2,
+      rng() * Math.PI * 2,
+      rng() * Math.PI * 2,
+      rng() * Math.PI * 2,
+    ];
+
+    const makeDroplets = (count: number) =>
+      Array.from({ length: count }, () => ({
+        angle: rng() * Math.PI * 2,
+        distFactor: 0.96 + rng() * 0.24,
+        sizeFactor: 0.055 + rng() * 0.075,
+        phase: rng() * Math.PI * 2,
+      }));
+
+    // Base anchor grid: 1 primary drop + 5 mid-field blooms + 4 corner saturation blooms
+    const anchorSpecs: Array<{ xMin: number; xMax: number; yMin: number; yMax: number; sMin: number; sMax: number; eMin: number; eMax: number; rFactor: number; drops: number }> = [
+      // Primary central hero drop
+      { xMin: 0.36, xMax: 0.64, yMin: 0.36, yMax: 0.64, sMin: 0.0, sMax: 0.0, eMin: 0.78, eMax: 0.84, rFactor: 0.68, drops: 6 },
+      // Mid-field organic blooms
+      { xMin: 0.16, xMax: 0.36, yMin: 0.20, yMax: 0.48, sMin: 0.06, sMax: 0.14, eMin: 0.74, eMax: 0.86, rFactor: 0.54, drops: 4 },
+      { xMin: 0.64, xMax: 0.84, yMin: 0.18, yMax: 0.48, sMin: 0.08, sMax: 0.18, eMin: 0.76, eMax: 0.88, rFactor: 0.54, drops: 4 },
+      { xMin: 0.20, xMax: 0.44, yMin: 0.54, yMax: 0.82, sMin: 0.12, sMax: 0.22, eMin: 0.78, eMax: 0.90, rFactor: 0.54, drops: 4 },
+      { xMin: 0.58, xMax: 0.84, yMin: 0.54, yMax: 0.82, sMin: 0.14, sMax: 0.25, eMin: 0.80, eMax: 0.91, rFactor: 0.54, drops: 4 },
+      // Corner / edge saturation blooms so full frame saturates evenly
+      { xMin: 0.04, xMax: 0.18, yMin: 0.04, yMax: 0.20, sMin: 0.22, sMax: 0.34, eMin: 0.86, eMax: 0.95, rFactor: 0.48, drops: 2 },
+      { xMin: 0.82, xMax: 0.96, yMin: 0.04, yMax: 0.20, sMin: 0.24, sMax: 0.36, eMin: 0.86, eMax: 0.95, rFactor: 0.48, drops: 2 },
+      { xMin: 0.04, xMax: 0.18, yMin: 0.80, yMax: 0.96, sMin: 0.26, sMax: 0.38, eMin: 0.88, eMax: 0.96, rFactor: 0.48, drops: 2 },
+      { xMin: 0.82, xMax: 0.96, yMin: 0.80, yMax: 0.96, sMin: 0.28, sMax: 0.40, eMin: 0.88, eMax: 0.96, rFactor: 0.48, drops: 2 },
+    ];
+
+    const activeSpecs = this.highPerformanceMode ? anchorSpecs.slice(0, 7) : anchorSpecs;
+    const blooms: InkBloom[] = activeSpecs.map((spec) => ({
+      cx: (spec.xMin + rng() * (spec.xMax - spec.xMin)) * width,
+      cy: (spec.yMin + rng() * (spec.yMax - spec.yMin)) * height,
+      start: spec.sMin + rng() * (spec.sMax - spec.sMin),
+      end: spec.eMin + rng() * (spec.eMax - spec.eMin),
+      maxR: diag * spec.rFactor,
+      phases: makePhases(),
+      majorAxis: rng() * Math.PI,
+      stretchAmp: 0.08 + rng() * 0.14,
+      droplets: makeDroplets(this.highPerformanceMode ? Math.min(2, spec.drops) : spec.drops),
+    }));
+
+    // 3. Draw watercolor/ink reveal mask onto transitionMaskCanvas
+    maskCtx.save();
+    maskCtx.clearRect(0, 0, width, height);
+
+    const activeRenderList: Array<{ bloom: InkBloom; localP: number; r: number }> = [];
+
+    for (const bloom of blooms) {
+      if (progress <= bloom.start) continue;
+      const rawLocal = Math.min(1, (progress - bloom.start) / Math.max(0.05, bloom.end - bloom.start));
+      // Organic capillary spread curve: lively initial burst into velvety soak
+      const localP = 1 - Math.pow(1 - rawLocal, 1.85);
+      const r = bloom.maxR * localP;
+      if (r <= 1) continue;
+      activeRenderList.push({ bloom, localP, r });
+
+      // Pass 1: Translucent outer watercolor soak halo (feathered capillary rim)
+      const haloR = r * 1.13;
+      const haloGrad = maskCtx.createRadialGradient(bloom.cx, bloom.cy, r * 0.52, bloom.cx, bloom.cy, haloR * 1.2);
+      haloGrad.addColorStop(0, 'rgba(255, 255, 255, 0.56)');
+      haloGrad.addColorStop(0.72, 'rgba(255, 255, 255, 0.30)');
+      haloGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      maskCtx.fillStyle = haloGrad;
+      this.traceOrganicInkContour(
+        maskCtx,
+        bloom.cx,
+        bloom.cy,
+        haloR,
+        bloom.phases,
+        bloom.majorAxis,
+        bloom.stretchAmp,
+        localP,
+        steps,
+        0.42
+      );
+      maskCtx.fill();
+
+      // Pass 2: Mid watercolor wash layer (creates authentic double-bleed translucent petals)
+      maskCtx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      this.traceOrganicInkContour(
+        maskCtx,
+        bloom.cx,
+        bloom.cy,
+        r * 1.05,
+        bloom.phases,
+        bloom.majorAxis,
+        bloom.stretchAmp,
+        localP,
+        steps,
+        -0.25
+      );
+      maskCtx.fill();
+
+      // Pass 3: Dense opaque ink core
+      maskCtx.fillStyle = '#ffffff';
+      this.traceOrganicInkContour(
+        maskCtx,
+        bloom.cx,
+        bloom.cy,
+        r,
+        bloom.phases,
+        bloom.majorAxis,
+        bloom.stretchAmp,
+        localP,
+        steps,
+        0
+      );
+      maskCtx.fill();
+
+      // Pass 4: Capillary satellite ink droplets budding along the expanding front
+      if (localP > 0.08 && localP < 0.92) {
+        const dropFade = Math.sin(((localP - 0.08) / 0.84) * Math.PI);
+        for (const drop of bloom.droplets) {
+          const dist = r * drop.distFactor;
+          const dx = bloom.cx + Math.cos(drop.angle) * dist;
+          const dy = bloom.cy + Math.sin(drop.angle) * dist;
+          const dr = Math.max(3, r * drop.sizeFactor * (0.65 + 0.35 * dropFade));
+          const dGrad = maskCtx.createRadialGradient(dx, dy, dr * 0.2, dx, dy, dr * 1.25);
+          dGrad.addColorStop(0, `rgba(255, 255, 255, ${Math.min(1, 0.95 * dropFade + 0.15)})`);
+          dGrad.addColorStop(0.7, `rgba(255, 255, 255, ${0.55 * dropFade})`);
+          dGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          maskCtx.fillStyle = dGrad;
+          maskCtx.beginPath();
+          maskCtx.ellipse(dx, dy, dr * 1.15, dr * 0.88, drop.angle + drop.phase * 0.2, 0, Math.PI * 2);
+          maskCtx.fill();
+        }
+      }
+    }
+
+    // Safety full-coverage finish ramp in final 12% so p = 1.0 is 100% solid with zero pop
+    if (progress > 0.88) {
+      const finishAlpha = Math.pow((progress - 0.88) / 0.12, 1.4);
+      maskCtx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, finishAlpha)})`;
+      maskCtx.fillRect(0, 0, width, height);
+    }
+    maskCtx.restore();
+
+    // 4. Mask incoming slide with the watercolor/ink mask
+    layerCtx.save();
+    layerCtx.globalCompositeOperation = 'destination-in';
+    layerCtx.drawImage(this.transitionMaskCanvas!, 0, 0);
+    layerCtx.restore();
+
+    // 5. Composite onto main canvas without re-applying bgFilter (keeps ink edges crisp)
+    ctx.save();
+    ctx.filter = 'none';
+
+    // Subtle dark wet-ink pigment absorption rim right ahead of the emerging image
+    const rimEnvelope = Math.sin(progress * Math.PI);
+    if (rimEnvelope > 0.02 && activeRenderList.length > 0) {
+      ctx.save();
+      ctx.fillStyle = `rgba(8, 12, 24, ${(0.24 * rimEnvelope).toFixed(3)})`;
+      for (let i = 0; i < Math.min(5, activeRenderList.length); i++) {
+        const { bloom, localP, r } = activeRenderList[i];
+        this.traceOrganicInkContour(
+          ctx,
+          bloom.cx,
+          bloom.cy,
+          r * 1.035,
+          bloom.phases,
+          bloom.majorAxis,
+          bloom.stretchAmp,
+          localP,
+          Math.min(40, steps),
+          0.12
+        );
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    ctx.drawImage(this.transitionLayerCanvas!, 0, 0);
+    ctx.restore();
+  }
+
+  /**
+   * Broad Brush Strokes (Nét cọ vẽ to bản) Transition
+   * Expressive overlapping flat-bristle paint strokes sweeping back-and-forth across the canvas
+   * with combed bristle tips, dry-brush trailing gaps, paint flecks & subtle impasto edge shadow
+   */
+  private renderBroadBrushTransition(
+    ctx: CanvasContext2D,
+    width: number,
+    height: number,
+    progress: number,
+    seed: number,
+    bgFilter: string,
+    drawIncoming: (layerCtx: CanvasContext2D) => void
+  ) {
+    if (progress <= 0.0005) return;
+    if (!this.ensureTransitionBuffers(width, height)) {
+      ctx.save();
+      ctx.globalAlpha = progress;
+      drawIncoming(ctx);
+      ctx.restore();
+      return;
+    }
+
+    const layerCtx = this.transitionLayerCtx!;
+    const maskCtx = this.transitionMaskCtx!;
+    const rng = this.createSeededRng(seed);
+
+    // 1. Render incoming slide cleanly onto offscreen layer with active background filter
+    layerCtx.save();
+    layerCtx.clearRect(0, 0, width, height);
+    if (bgFilter !== 'none') {
+      layerCtx.filter = bgFilter;
+    }
+    drawIncoming(layerCtx);
+    layerCtx.filter = 'none';
+    layerCtx.restore();
+
+    // 2. Configure dynamic rotated broad-brush geometry (works cleanly for 16:9, 9:16, 1:1, 21:9)
+    const tiltDeg = (rng() * 14 - 7) + (rng() > 0.5 ? 2.5 : -2.5); // subtle dynamic -9.5° to +9.5° angle
+    const tiltRad = (tiltDeg * Math.PI) / 180;
+    const cosT = Math.abs(Math.cos(tiltRad));
+    const sinT = Math.abs(Math.sin(tiltRad));
+    const rotW = (width * cosT + height * sinT) * 1.14;
+    const rotH = (width * sinT + height * cosT) * 1.08;
+
+    const strokeCount = height > width ? 7 : 6;
+    const bandH = rotH / strokeCount;
+    const baseBrushW = bandH * 1.54; // Generous overlap so bands interlock while keeping raw edges
+    const flipVertical = rng() > 0.5;
+    const flipHorizontal = rng() > 0.5;
+    const bristleCount = this.highPerformanceMode ? 12 : 18;
+
+    interface BristleSpec {
+      latNorm: number; // -0.52 .. +0.52
+      widthFrac: number;
+      startLag: number;
+      endReach: number;
+      alpha: number;
+      dashed: boolean;
+      dashOn: number;
+      dashOff: number;
+    }
+
+    interface BrushStrokeSpec {
+      yCenter: number;
+      dir: 1 | -1;
+      start: number;
+      dur: number;
+      brushW: number;
+      arcAmp: number;
+      wobbleAmp: number;
+      phase: number;
+      bristles: BristleSpec[];
+      flecks: Array<{ s: number; lat: number; rx: number; ry: number; rot: number }>;
+    }
+
+    const strokeDur = 0.27;
+    const activeTimeline = 0.93;
+    const staggerSpan = Math.max(0.05, activeTimeline - strokeDur);
+
+    const strokes: BrushStrokeSpec[] = [];
+    for (let i = 0; i < strokeCount; i++) {
+      const orderedIdx = flipVertical ? strokeCount - 1 - i : i;
+      const yCenter = -rotH * 0.5 + bandH * (orderedIdx + 0.5) + (rng() - 0.5) * bandH * 0.14;
+      const dir: 1 | -1 = (i % 2 === 0 ? 1 : -1) * (flipHorizontal ? -1 : 1) as 1 | -1;
+      const start = (i / Math.max(1, strokeCount - 1)) * staggerSpan;
+      const brushW = baseBrushW * (0.94 + rng() * 0.14);
+      const arcAmp = (rng() - 0.5) * bandH * 0.42;
+      const wobbleAmp = (rng() - 0.5) * bandH * 0.14;
+      const phase = rng() * Math.PI * 2;
+
+      const bristles: BristleSpec[] = [];
+      for (let b = 0; b < bristleCount; b++) {
+        const frac = bristleCount > 1 ? b / (bristleCount - 1) : 0.5; // 0..1
+        const latNorm = (frac - 0.5) * 1.06 + (rng() - 0.5) * 0.04;
+        const edgeDist = Math.abs(latNorm) * 2; // 0 at center, ~1 at outer edge
+        const isOuter = edgeDist > 0.68;
+        bristles.push({
+          latNorm,
+          widthFrac: isOuter ? 0.032 + rng() * 0.048 : 0.065 + rng() * 0.065,
+          startLag: isOuter ? rng() * 0.095 : rng() * 0.04,
+          endReach: isOuter ? 0.84 + rng() * 0.26 : 0.94 + rng() * 0.13,
+          alpha: isOuter ? 0.48 + rng() * 0.44 : 0.82 + rng() * 0.18,
+          dashed: isOuter && rng() > 0.45,
+          dashOn: 0.12 + rng() * 0.18,
+          dashOff: 0.025 + rng() * 0.04,
+        });
+      }
+
+      const fleckCount = this.highPerformanceMode ? 2 : 4;
+      const flecks = Array.from({ length: fleckCount }, () => ({
+        s: 0.15 + rng() * 0.72,
+        lat: (rng() > 0.5 ? 1 : -1) * (0.54 + rng() * 0.16),
+        rx: 2.5 + rng() * 5.5,
+        ry: 1.4 + rng() * 2.8,
+        rot: (rng() - 0.5) * 0.6,
+      }));
+
+      strokes.push({
+        yCenter,
+        dir,
+        start,
+        dur: strokeDur,
+        brushW,
+        arcAmp,
+        wobbleAmp,
+        phase,
+        bristles,
+        flecks,
+      });
+    }
+
+    const evalStrokePoint = (stroke: BrushStrokeSpec, s: number, latOffset: number): [number, number] => {
+      const clampedS = Math.max(-0.04, Math.min(1.12, s));
+      const x = stroke.dir === 1 ? -rotW * 0.5 + clampedS * rotW : rotW * 0.5 - clampedS * rotW;
+      const y =
+        stroke.yCenter +
+        Math.sin(clampedS * Math.PI) * stroke.arcAmp +
+        Math.sin(clampedS * Math.PI * 2 + stroke.phase) * stroke.wobbleAmp +
+        latOffset;
+      return [x, y];
+    };
+
+    const drawRibbonPolyline = (
+      targetCtx: CanvasContext2D,
+      stroke: BrushStrokeSpec,
+      sStart: number,
+      sEnd: number,
+      latOffset: number,
+      segments: number
+    ) => {
+      if (sEnd <= sStart) return;
+      targetCtx.beginPath();
+      for (let k = 0; k <= segments; k++) {
+        const s = sStart + ((sEnd - sStart) * k) / segments;
+        const [px, py] = evalStrokePoint(stroke, s, latOffset);
+        if (k === 0) targetCtx.moveTo(px, py);
+        else targetCtx.lineTo(px, py);
+      }
+      targetCtx.stroke();
+    };
+
+    // 3. Paint broad brush strokes onto maskCtx
+    maskCtx.save();
+    maskCtx.clearRect(0, 0, width, height);
+    maskCtx.translate(width * 0.5, height * 0.5);
+    maskCtx.rotate(tiltRad);
+    maskCtx.lineJoin = 'round';
+
+    const activeLeadingStrokes: Array<{ stroke: BrushStrokeSpec; u: number }> = [];
+
+    for (const stroke of strokes) {
+      if (progress <= stroke.start) continue;
+      const rawT = Math.min(1, (progress - stroke.start) / stroke.dur);
+      // Punchy painter's brush-swipe curve: swift confident acceleration, velvety brush lift
+      const u = 1 - Math.pow(1 - rawT, 2.35);
+      if (u <= 0.002) continue;
+
+      if (rawT < 0.98) {
+        activeLeadingStrokes.push({ stroke, u });
+      }
+
+      const segs = this.highPerformanceMode ? 12 : 18;
+
+      // Layer A: Thick loaded central paint body (solid opaque core covering ~66% of brush width)
+      maskCtx.save();
+      maskCtx.strokeStyle = '#ffffff';
+      maskCtx.lineCap = 'butt';
+      maskCtx.lineWidth = stroke.brushW * 0.66;
+      const coreEnd = Math.min(1.06, u * 0.97);
+      drawRibbonPolyline(maskCtx, stroke, -0.02, coreEnd, 0, segs);
+      maskCtx.restore();
+
+      // Layer B: Individual combed flat-brush bristles spanning full width (authentic jagged brush head & dry edges)
+      maskCtx.save();
+      maskCtx.lineCap = 'round';
+      for (const br of stroke.bristles) {
+        const bStart = -0.02 + br.startLag;
+        const bEnd = u * br.endReach;
+        if (bEnd <= bStart + 0.005) continue;
+
+        maskCtx.strokeStyle = `rgba(255, 255, 255, ${br.alpha.toFixed(2)})`;
+        maskCtx.lineWidth = Math.max(2, stroke.brushW * br.widthFrac);
+        if (br.dashed) {
+          maskCtx.setLineDash([rotW * br.dashOn, rotW * br.dashOff]);
+        } else {
+          maskCtx.setLineDash([]);
+        }
+        drawRibbonPolyline(maskCtx, stroke, bStart, Math.min(1.09, bEnd), br.latNorm * stroke.brushW, segs);
+      }
+      maskCtx.setLineDash([]);
+      maskCtx.restore();
+
+      // Layer C: Expressive small paint flecks flung near outer brush edge as stroke passes
+      maskCtx.save();
+      maskCtx.fillStyle = 'rgba(255, 255, 255, 0.86)';
+      for (const fl of stroke.flecks) {
+        if (u < fl.s) continue;
+        const pop = Math.min(1, (u - fl.s) / 0.08);
+        const [fx, fy] = evalStrokePoint(stroke, fl.s, fl.lat * stroke.brushW);
+        maskCtx.beginPath();
+        maskCtx.ellipse(fx, fy, fl.rx * pop, fl.ry * pop, fl.rot, 0, Math.PI * 2);
+        maskCtx.fill();
+      }
+      maskCtx.restore();
+    }
+
+    maskCtx.restore();
+
+    // Smooth full-coverage safety ramp in the final 9% so zero dry-bristle slivers remain at p = 1.0
+    if (progress > 0.91) {
+      const finishAlpha = Math.pow((progress - 0.91) / 0.09, 1.35);
+      maskCtx.save();
+      maskCtx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, finishAlpha)})`;
+      maskCtx.fillRect(0, 0, width, height);
+      maskCtx.restore();
+    }
+
+    // 4. Mask incoming slide with the broad brush strokes
+    layerCtx.save();
+    layerCtx.globalCompositeOperation = 'destination-in';
+    layerCtx.drawImage(this.transitionMaskCanvas!, 0, 0);
+    layerCtx.restore();
+
+    // 5. Composite onto main canvas (crisp bristle edges, subtle impasto paint edge shadow)
+    ctx.save();
+    ctx.filter = 'none';
+
+    const edgeEnvelope = Math.sin(progress * Math.PI);
+    if (edgeEnvelope > 0.02 && activeLeadingStrokes.length > 0) {
+      ctx.save();
+      ctx.translate(width * 0.5, height * 0.5);
+      ctx.rotate(tiltRad);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = `rgba(6, 8, 16, ${(0.18 * edgeEnvelope).toFixed(3)})`;
+      for (const { stroke, u } of activeLeadingStrokes) {
+        ctx.lineWidth = stroke.brushW * 0.72;
+        drawRibbonPolyline(ctx, stroke, Math.max(-0.02, u - 0.25), Math.min(1.06, u * 1.01), stroke.brushW * 0.04, 10);
+      }
+      ctx.restore();
+    }
+
+    ctx.drawImage(this.transitionLayerCanvas!, 0, 0);
     ctx.restore();
   }
 
@@ -1405,7 +2046,8 @@ export class VisualizerRenderer {
     highPerformanceMode?: boolean,
     lotties: LottieItem[] = [],
     playlistTime?: number,
-    overlayLayers: OverlayLayerItem[] = []
+    overlayLayers: OverlayLayerItem[] = [],
+    visualizer3D?: VisualizerConfig
   ) {
     if (highPerformanceMode !== undefined) {
       this.highPerformanceMode = highPerformanceMode;
@@ -1502,7 +2144,27 @@ export class VisualizerRenderer {
       this.visualizerOpacity = Math.max(0, this.visualizerOpacity - 0.08);
     }
 
-    // 5. Render Waveform / Audio Visualizer (with Scene Transitions & Visibility support)
+    // 5A. Render 3D Visualizer (Three.js WebGL) independently — can run simultaneously with 2D Visualizer
+    const isVis3DVisible = Boolean(visualizer3D && visualizer3D.visible !== false);
+    if (this.visualizerOpacity > 0.005 && isVis3DVisible && visualizer3D) {
+      sceneCtx.save();
+      sceneCtx.globalAlpha = this.visualizerOpacity;
+      this.renderVisualizer(
+        sceneCtx,
+        width,
+        height,
+        visualizer3D,
+        freqData,
+        timeData,
+        bassIntensity,
+        trebleIntensity,
+        beatIntensity,
+        currentTime
+      );
+      sceneCtx.restore();
+    }
+
+    // 5B. Render 2D Waveform / Audio Visualizer (with Scene Transitions & Visibility support)
     const isVisVisible = visualizer.visible !== false && transState.activeVis?.visible !== false;
     if (this.visualizerOpacity > 0.005 && isVisVisible) {
       const activeVis = transState.activeVis;
@@ -3101,6 +3763,22 @@ export class VisualizerRenderer {
         butterflyWingSpeed: config.butterflyWingSpeed,
         butterflyColorVariant: config.butterflyColorVariant,
         butterflyTrail: config.butterflyTrail,
+        bloomEnabled: config.bloomEnabled,
+        bloomIntensity: config.bloomIntensity,
+        featherSize: config.featherSize,
+        featherRandomSize: config.featherRandomSize,
+        featherDirection: config.featherDirection,
+        featherSway: config.featherSway,
+        peachSize: config.peachSize,
+        peachRandomSize: config.peachRandomSize,
+        peachWindAngle: config.peachWindAngle,
+        peachRandomWind: config.peachRandomWind,
+        peachWindSpeed: config.peachWindSpeed,
+        leafSize: config.leafSize,
+        leafRandomSize: config.leafRandomSize,
+        leafWindAngle: config.leafWindAngle,
+        leafRandomWind: config.leafRandomWind,
+        leafWindSpeed: config.leafWindSpeed,
       }
     ];
   }
@@ -3171,12 +3849,64 @@ export class VisualizerRenderer {
     for (let lIdx = 0; lIdx < layers.length; lIdx++) {
       const layer = layers[lIdx];
       if (!layer.enabled || layer.type === 'none') continue;
+      if (layer.bloomEnabled) {
+        this.renderParticleLayerWithBloom(
+          ctx,
+          width,
+          height,
+          layer,
+          config,
+          bassIntensity,
+          trebleIntensity,
+          beatIntensity,
+          beatKick,
+          bassFlash,
+          currentTime,
+          isPlaying
+        );
+      } else {
+        this.renderSingleParticleLayer(
+          ctx,
+          width,
+          height,
+          layer,
+          config,
+          bassIntensity,
+          trebleIntensity,
+          beatIntensity,
+          beatKick,
+          bassFlash,
+          currentTime,
+          isPlaying
+        );
+      }
+    }
+  }
+
+  /**
+   * Universal Hào Quang Phát Sáng (Optical Blooming) pass for ANY Layer Visual Effect
+   */
+  private renderParticleLayerWithBloom(
+    ctx: CanvasContext2D,
+    width: number,
+    height: number,
+    layer: ParticleLayer,
+    globalConfig: ParticleConfig,
+    bassIntensity: number,
+    trebleIntensity: number,
+    beatIntensity: number,
+    beatKick: number,
+    bassFlash: number,
+    currentTime: number,
+    isPlaying: boolean
+  ) {
+    if (typeof document === 'undefined' || width <= 0 || height <= 0) {
       this.renderSingleParticleLayer(
         ctx,
         width,
         height,
         layer,
-        config,
+        globalConfig,
         bassIntensity,
         trebleIntensity,
         beatIntensity,
@@ -3185,7 +3915,136 @@ export class VisualizerRenderer {
         currentTime,
         isPlaying
       );
+      return;
     }
+
+    if (!this.particleBloomCanvas) {
+      this.particleBloomCanvas = document.createElement('canvas');
+      this.particleBloomCtx = this.particleBloomCanvas.getContext('2d', { willReadFrequently: false });
+    }
+    if (this.particleBloomCanvas.width !== width || this.particleBloomCanvas.height !== height) {
+      this.particleBloomCanvas.width = width;
+      this.particleBloomCanvas.height = height;
+    }
+
+    const bloomCtx = this.particleBloomCtx;
+    if (!bloomCtx) {
+      this.renderSingleParticleLayer(
+        ctx,
+        width,
+        height,
+        layer,
+        globalConfig,
+        bassIntensity,
+        trebleIntensity,
+        beatIntensity,
+        beatKick,
+        bassFlash,
+        currentTime,
+        isPlaying
+      );
+      return;
+    }
+
+    bloomCtx.clearRect(0, 0, width, height);
+    this.renderSingleParticleLayer(
+      bloomCtx,
+      width,
+      height,
+      layer,
+      globalConfig,
+      bassIntensity,
+      trebleIntensity,
+      beatIntensity,
+      beatKick,
+      bassFlash,
+      currentTime,
+      isPlaying
+    );
+
+    const intensity = Math.max(0.3, Math.min(2.2, layer.bloomIntensity ?? 1.0));
+    const bassBoost = isPlaying && globalConfig.bassReactiveColor ? bassFlash * 0.25 : 0;
+    const resScale = Math.max(0.65, Math.min(1.45, Math.min(width, height) / 1080));
+
+    const wideBlur = this.highPerformanceMode
+      ? Math.round(7 * resScale * Math.min(1.4, intensity))
+      : Math.round((13 + bassBoost * 6) * resScale * Math.min(1.5, 0.75 + intensity * 0.35));
+    const tightBlur = Math.round(4.5 * resScale * Math.min(1.4, 0.8 + intensity * 0.25));
+
+    ctx.save();
+    // Pass 1: Wide soft optical bloom halo
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.filter = `blur(${wideBlur}px) brightness(${(1.22 + 0.16 * intensity).toFixed(2)})`;
+    ctx.globalAlpha = Math.min(0.85, (0.45 + bassBoost) * intensity);
+    ctx.drawImage(this.particleBloomCanvas, 0, 0);
+
+    // Pass 2: Tight radiant inner bloom (skipped only in extreme high-perf if tiny)
+    if (!this.highPerformanceMode) {
+      ctx.filter = `blur(${tightBlur}px) brightness(${(1.18 + 0.12 * intensity).toFixed(2)})`;
+      ctx.globalAlpha = Math.min(0.9, (0.58 + bassBoost) * intensity);
+      ctx.drawImage(this.particleBloomCanvas, 0, 0);
+    }
+
+    // Pass 3: Crisp original foreground layer
+    ctx.filter = 'none';
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1.0;
+    ctx.drawImage(this.particleBloomCanvas, 0, 0);
+    ctx.restore();
+  }
+
+  /**
+   * Loads and caches same-origin SVG particle sprites (Feather FX, Peach Blossoms, Autumn Leaves)
+   */
+  private getOrLoadSvgSprite(url: string): HTMLImageElement | null {
+    const existing = this.svgParticleCache.get(url);
+    if (existing) {
+      return existing.complete && existing.naturalWidth > 0 ? existing : null;
+    }
+    if (typeof Image === 'undefined') return null;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = url;
+    this.svgParticleCache.set(url, img);
+    return img.complete && img.naturalWidth > 0 ? img : null;
+  }
+
+  /**
+   * Returns a cached color-tinted canvas copy of an SVG sprite while preserving internal shading
+   */
+  private getTintedSvgSprite(url: string, tintColor?: string): HTMLImageElement | HTMLCanvasElement | null {
+    const baseImg = this.getOrLoadSvgSprite(url);
+    if (!baseImg) return null;
+
+    const normalized = (tintColor || '').trim().toLowerCase();
+    if (!normalized || normalized === '#ffffff' || normalized === '#fff' || typeof document === 'undefined') {
+      return baseImg;
+    }
+
+    const cacheKey = `${url}|${normalized}`;
+    const cached = this.tintedSvgCache.get(cacheKey);
+    if (cached) return cached;
+
+    if (this.tintedSvgCache.size >= 40) {
+      const oldestKey = this.tintedSvgCache.keys().next().value;
+      if (oldestKey) this.tintedSvgCache.delete(oldestKey);
+    }
+
+    const c = document.createElement('canvas');
+    c.width = 120;
+    c.height = 120;
+    const tCtx = c.getContext('2d');
+    if (!tCtx) return baseImg;
+
+    tCtx.drawImage(baseImg, 0, 0, 120, 120);
+    tCtx.globalCompositeOperation = 'multiply';
+    tCtx.fillStyle = normalized;
+    tCtx.fillRect(0, 0, 120, 120);
+    tCtx.globalCompositeOperation = 'destination-in';
+    tCtx.drawImage(baseImg, 0, 0, 120, 120);
+
+    this.tintedSvgCache.set(cacheKey, c);
+    return c;
   }
 
   private renderSingleParticleLayer(
@@ -3251,6 +4110,28 @@ export class VisualizerRenderer {
     const snowCos = Math.cos(snowWindRad) * snowWindSpeedMult;
     const snowSin = Math.sin(snowWindRad) * snowWindSpeedMult;
     const snowTurbulence = (config.snowTurbulence !== undefined ? config.snowTurbulence : 40) / 100;
+
+    // Precalculated wind angles for Peach Blossoms (Hoa Đào Rơi) & Autumn Leaves (Lá Vàng Rơi)
+    const wallTimeSec = performance.now() / 1000;
+    let peachAngleDeg = config.peachWindAngle !== undefined ? config.peachWindAngle : 18;
+    const peachWindSpd = config.peachWindSpeed !== undefined ? config.peachWindSpeed : 1.0;
+    if (config.peachRandomWind) {
+      const tP = wallTimeSec * peachWindSpd;
+      peachAngleDeg = Math.sin(tP * 0.38) * 34 + Math.cos(tP * 0.82 + 1.3) * 16 + Math.sin(tP * 1.65) * 6;
+    }
+    const peachWindRad = (peachAngleDeg * Math.PI) / 180;
+    const peachCos = Math.cos(peachWindRad);
+    const peachSin = Math.sin(peachWindRad);
+
+    let leafAngleDeg = config.leafWindAngle !== undefined ? config.leafWindAngle : 22;
+    const leafWindSpd = config.leafWindSpeed !== undefined ? config.leafWindSpeed : 1.0;
+    if (config.leafRandomWind) {
+      const tL = wallTimeSec * leafWindSpd;
+      leafAngleDeg = Math.sin(tL * 0.34) * 38 + Math.cos(tL * 0.76 + 0.7) * 18 + Math.sin(tL * 1.55) * 8;
+    }
+    const leafWindRad = (leafAngleDeg * Math.PI) / 180;
+    const leafCos = Math.cos(leafWindRad);
+    const leafSin = Math.sin(leafWindRad);
 
     for (let pi = 0; pi < particleLimit; pi++) {
       const p = particles[pi];
@@ -3647,6 +4528,151 @@ export class VisualizerRenderer {
         const beatDrift = config.reactiveToBeat ? (1 + beatKick * 0.6) : 1;
         p.x += (Math.cos(p.angle) * driftSpeed + (p.vx || 0) * 0.45 * speedMult) * beatDrift;
         p.y += (Math.sin(p.angle) * driftSpeed + (p.vy || 0) * 0.45 * speedMult) * beatDrift;
+      } else if (config.type === 'feather') {
+        // --- 12. FEATHER FX (LÔNG VŨ BAY NHẸ NHÀNG - SVG) ---
+        const dir = config.featherDirection || 'fall-down';
+        const swayNorm = (config.featherSway !== undefined ? config.featherSway : 55) / 100;
+        const depth = 0.5 + (p.randFactor !== undefined ? p.randFactor : 0.5) * 0.85;
+        const baseStep = ((p.speed || 3.2) * 0.32 + 0.75) * depth * speedMult * (1 + beatKick * 0.45);
+
+        p.wobble = (p.wobble || 0) + (p.wobbleSpeed || 0.022) * Math.max(0.25, speedMult);
+        p.flapPhase = ((p.flapPhase || 0) + 0.028 * Math.max(0.25, speedMult)) % (Math.PI * 2);
+
+        const swayWave = Math.sin(p.wobble) * (1.85 * swayNorm) * speedMult;
+        let dx = 0;
+        let dy = 0;
+
+        switch (dir) {
+          case 'float-up':
+            dx = swayWave;
+            dy = -baseStep;
+            break;
+          case 'left-to-right':
+            dx = baseStep * 1.15;
+            dy = baseStep * 0.14 + swayWave * 0.85;
+            break;
+          case 'right-to-left':
+            dx = -baseStep * 1.15;
+            dy = baseStep * 0.14 + swayWave * 0.85;
+            break;
+          case 'diagonal-br':
+            dx = baseStep * 0.78 + swayWave * 0.65;
+            dy = baseStep * 0.78 - swayWave * 0.45;
+            break;
+          case 'diagonal-bl':
+            dx = -baseStep * 0.78 + swayWave * 0.65;
+            dy = baseStep * 0.78 + swayWave * 0.45;
+            break;
+          case 'random': {
+            const curl = Math.sin(p.wobble * 0.7) * 0.015;
+            p.angle = ((p.angle || 0) + curl) % (Math.PI * 2);
+            dx = Math.cos(p.angle) * baseStep * 0.95 + swayWave * 0.45;
+            dy = Math.sin(p.angle) * baseStep * 0.95 + Math.cos(p.wobble) * 0.6 * swayNorm * speedMult;
+            break;
+          }
+          case 'fall-down':
+          default:
+            dx = swayWave;
+            dy = baseStep;
+            break;
+        }
+
+        p.x += dx;
+        p.y += dy;
+
+        const fMargin = 90;
+        if (dir === 'fall-down' || dir === 'diagonal-br' || dir === 'diagonal-bl') {
+          if (p.y > height + fMargin) {
+            p.y = -fMargin - Math.random() * 60;
+            p.x = Math.random() * (width + fMargin * 2) - fMargin;
+          }
+          if (p.x > width + fMargin) p.x = -fMargin;
+          else if (p.x < -fMargin) p.x = width + fMargin;
+        } else if (dir === 'float-up') {
+          if (p.y < -fMargin) {
+            p.y = height + fMargin + Math.random() * 60;
+            p.x = Math.random() * (width + fMargin * 2) - fMargin;
+          }
+          if (p.x > width + fMargin) p.x = -fMargin;
+          else if (p.x < -fMargin) p.x = width + fMargin;
+        } else if (dir === 'left-to-right') {
+          if (p.x > width + fMargin) {
+            p.x = -fMargin - Math.random() * 50;
+            p.y = Math.random() * height;
+          }
+          if (p.y > height + fMargin) p.y = -fMargin;
+          else if (p.y < -fMargin) p.y = height + fMargin;
+        } else if (dir === 'right-to-left') {
+          if (p.x < -fMargin) {
+            p.x = width + fMargin + Math.random() * 50;
+            p.y = Math.random() * height;
+          }
+          if (p.y > height + fMargin) p.y = -fMargin;
+          else if (p.y < -fMargin) p.y = height + fMargin;
+        } else {
+          if (p.x < -fMargin) p.x = width + fMargin;
+          else if (p.x > width + fMargin) p.x = -fMargin;
+          if (p.y < -fMargin) p.y = height + fMargin;
+          else if (p.y > height + fMargin) p.y = -fMargin;
+        }
+      } else if (config.type === 'peach-blossom') {
+        // --- 13. HOA ĐÀO RƠI (PEACH BLOSSOMS - SVG) ---
+        const depth = 0.55 + (p.randFactor !== undefined ? p.randFactor : 0.5) * 0.8;
+        p.wobble = (p.wobble || 0) + (p.wobbleSpeed || 0.03) * Math.max(0.25, speedMult);
+        p.angle = ((p.angle || 0) + (p.rotSpeed || 0.018) * speedMult);
+        p.flapPhase = ((p.flapPhase || 0) + 0.042 * Math.max(0.25, speedMult)) % (Math.PI * 2);
+
+        const baseFall = ((p.speed || 3.4) * 0.42 + 1.15) * depth * Math.max(0.45, Math.abs(peachCos)) + beatKick * 2.2;
+        const windDrift = peachSin * ((p.speed || 3.4) * 0.9 + 1.8) * peachWindSpd * depth;
+        const flutter = Math.sin(p.wobble) * (1.65 + beatKick * 1.1);
+
+        p.x += (windDrift + flutter) * speedMult;
+        p.y += Math.max(0.65, baseFall) * speedMult;
+
+        const pMargin = 85;
+        if (p.y > height + pMargin) {
+          p.y = -pMargin - Math.random() * 50;
+          p.x = Math.random() * (width + pMargin * 2) - pMargin;
+          p.speed = Math.random() * 3.5 + 2.2;
+          p.rotSpeed = (Math.random() - 0.5) * 0.045;
+          p.baseAlpha = Math.random() * 0.3 + 0.7;
+        }
+        if (p.x > width + pMargin) {
+          p.x = -pMargin;
+          p.y = Math.random() * height;
+        } else if (p.x < -pMargin) {
+          p.x = width + pMargin;
+          p.y = Math.random() * height;
+        }
+      } else if (config.type === 'autumn-leaf') {
+        // --- 14. LÁ VÀNG RƠI (AUTUMN LEAVES - SVG) ---
+        const depth = 0.55 + (p.randFactor !== undefined ? p.randFactor : 0.5) * 0.85;
+        p.wobble = (p.wobble || 0) + (p.wobbleSpeed || 0.026) * Math.max(0.25, speedMult);
+        p.angle = ((p.angle || 0) + (p.rotSpeed || 0.022) * speedMult);
+        p.flapPhase = ((p.flapPhase || 0) + 0.036 * Math.max(0.25, speedMult)) % (Math.PI * 2);
+
+        const baseFall = ((p.speed || 3.6) * 0.46 + 1.25) * depth * Math.max(0.45, Math.abs(leafCos)) + beatKick * 2.4;
+        const windDrift = leafSin * ((p.speed || 3.6) * 0.95 + 2.0) * leafWindSpd * depth;
+        const glideSway = Math.sin(p.wobble) * (2.35 + beatKick * 1.2);
+
+        p.x += (windDrift + glideSway) * speedMult;
+        p.y += Math.max(0.7, baseFall) * speedMult;
+
+        const lMargin = 90;
+        if (p.y > height + lMargin) {
+          p.y = -lMargin - Math.random() * 55;
+          p.x = Math.random() * (width + lMargin * 2) - lMargin;
+          p.speed = Math.random() * 3.8 + 2.4;
+          p.rotSpeed = (Math.random() - 0.5) * 0.05;
+          p.baseAlpha = Math.random() * 0.25 + 0.75;
+        }
+        if (p.x > width + lMargin) {
+          p.x = -lMargin;
+          p.y = Math.random() * height;
+        } else if (p.x < -lMargin) {
+          p.x = width + lMargin;
+          p.y = Math.random() * height;
+        }
       } else {
         p.x += p.vx * speedMult + (config.reactiveToBeat ? (Math.random() - 0.5) * beatKick : 0);
         p.y += p.vy * speedMult - beatKick * 0.5;
@@ -3661,7 +4687,10 @@ export class VisualizerRenderer {
         config.type !== 'speed-lines' &&
         config.type !== 'spinning-dashes' &&
         config.type !== 'snow' &&
-        config.type !== 'rain'
+        config.type !== 'rain' &&
+        config.type !== 'feather' &&
+        config.type !== 'peach-blossom' &&
+        config.type !== 'autumn-leaf'
       ) {
         const margin = 20;
         if (p.x < -margin) p.x = width + margin;
@@ -4584,6 +5613,83 @@ export class VisualizerRenderer {
           height,
           isPlaying
         );
+      } else if (config.type === 'feather') {
+        // --- 12. FEATHER FX (LÔNG VŨ SVG) ---
+        const svgUrl = pi % 2 === 0 ? '/assets/particles/feather-1.svg' : '/assets/particles/feather-2.svg';
+        const sprite = this.getTintedSvgSprite(svgUrl, config.color || '#ffffff');
+        if (sprite) {
+          const baseSize = config.featherSize !== undefined ? config.featherSize : 36;
+          const isRand = config.featherRandomSize !== undefined ? config.featherRandomSize : (config.randomSize !== false);
+          const rf = p.randFactor !== undefined ? p.randFactor : 0.5;
+          const size = Math.max(10, (isRand ? baseSize * (0.42 + rf * 0.95) : baseSize) * (1 + beatKick * 0.12));
+          const swayNorm = (config.featherSway !== undefined ? config.featherSway : 55) / 100;
+          const rockAngle = Math.cos(p.wobble || 0) * 0.48 * swayNorm + (rf - 0.5) * 0.5;
+          const flipScaleX = 0.58 + 0.42 * Math.cos(p.flapPhase || 0);
+          const depthAlpha = 0.65 + rf * 0.35;
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(rockAngle);
+          ctx.scale(flipScaleX, 1);
+          ctx.globalAlpha = Math.max(0.05, Math.min(1.0, depthAlpha * particleOpacity + bassFlash * 0.18));
+          ctx.drawImage(sprite, -size * 0.5, -size * 0.5, size, size);
+          ctx.restore();
+        }
+      } else if (config.type === 'peach-blossom') {
+        // --- 13. HOA ĐÀO RƠI (PEACH BLOSSOMS SVG) ---
+        const variantIdx = pi % 10;
+        const svgUrl =
+          variantIdx < 4
+            ? '/assets/particles/peach-blossom-1.svg'
+            : variantIdx < 7
+            ? '/assets/particles/peach-blossom-2.svg'
+            : '/assets/particles/peach-petal.svg';
+        const sprite = this.getOrLoadSvgSprite(svgUrl);
+        if (sprite) {
+          const baseSize = config.peachSize !== undefined ? config.peachSize : 28;
+          const isRand = config.peachRandomSize !== undefined ? config.peachRandomSize : (config.randomSize !== false);
+          const rf = p.randFactor !== undefined ? p.randFactor : 0.5;
+          const isSinglePetal = variantIdx >= 7;
+          const sizeScale = isSinglePetal ? 0.72 : 1.0;
+          const size = Math.max(10, (isRand ? baseSize * (0.45 + rf * 0.95) : baseSize) * sizeScale * (1 + beatKick * 0.14));
+          const tumbleScaleY = 0.48 + 0.52 * Math.abs(Math.cos(p.flapPhase || 0));
+          const depthAlpha = (p.baseAlpha || 0.88) * (0.72 + rf * 0.28);
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle || 0);
+          ctx.scale(1, tumbleScaleY);
+          ctx.globalAlpha = Math.max(0.08, Math.min(1.0, depthAlpha * particleOpacity + bassFlash * 0.18));
+          ctx.drawImage(sprite, -size * 0.5, -size * 0.5, size, size);
+          ctx.restore();
+        }
+      } else if (config.type === 'autumn-leaf') {
+        // --- 14. LÁ VÀNG RƠI (AUTUMN LEAVES SVG) ---
+        const variantIdx = pi % 3;
+        const svgUrl =
+          variantIdx === 0
+            ? '/assets/particles/autumn-leaf-1.svg'
+            : variantIdx === 1
+            ? '/assets/particles/autumn-leaf-2.svg'
+            : '/assets/particles/autumn-leaf-3.svg';
+        const sprite = this.getOrLoadSvgSprite(svgUrl);
+        if (sprite) {
+          const baseSize = config.leafSize !== undefined ? config.leafSize : 34;
+          const isRand = config.leafRandomSize !== undefined ? config.leafRandomSize : (config.randomSize !== false);
+          const rf = p.randFactor !== undefined ? p.randFactor : 0.5;
+          const size = Math.max(12, (isRand ? baseSize * (0.48 + rf * 0.96) : baseSize) * (1 + beatKick * 0.14));
+          const tumbleX = 0.52 + 0.48 * Math.cos(p.flapPhase || 0);
+          const tumbleY = 0.72 + 0.28 * Math.sin((p.flapPhase || 0) * 0.75);
+          const depthAlpha = (p.baseAlpha || 0.9) * (0.74 + rf * 0.26);
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle || 0);
+          ctx.scale(tumbleX, tumbleY);
+          ctx.globalAlpha = Math.max(0.1, Math.min(1.0, depthAlpha * particleOpacity + bassFlash * 0.16));
+          ctx.drawImage(sprite, -size * 0.5, -size * 0.5, size, size);
+          ctx.restore();
+        }
       } else {
         // --- 4. CUSTOM SHAPED PARTICLES 2D FALLBACK (No blurry borders, exact pixel sizing from 1px) ---
         ctx.save();
@@ -5216,8 +6322,12 @@ export class VisualizerRenderer {
     }
 
     const cardScale = userScale;
+    const showCoverArt = track.showCoverArt !== false;
+    const showTrackDetails = track.showTrackDetails !== false;
+    const isDetailsSeparate = track.detailsSeparatePosition !== false;
+    const detailsScale = track.detailsScale !== undefined ? track.detailsScale : userScale;
 
-    if (track.cardStyle === 'vinyl') {
+    if (showCoverArt && track.cardStyle === 'vinyl') {
       const vinylRadius = Math.min(width, height) * 0.18 * cardScale;
 
       ctx.save();
@@ -5322,116 +6432,188 @@ export class VisualizerRenderer {
 
       ctx.restore();
 
-    } else if (track.cardStyle === 'glass-card') {
+    } else if (showCoverArt && track.cardStyle === 'glass-card') {
       const bScale = track.badgeScale !== undefined ? track.badgeScale : 1.0;
       const bOpacity = track.badgeOpacity !== undefined ? track.badgeOpacity : 1.0;
-      const items = this.getTrackDetailItems(track, userScale);
-      let totalTextHeight = 0;
-      const lineHeights: number[] = [];
-      for (let i = 0; i < items.length; i++) {
-        const lh = items[i].fontSize * 1.25;
-        lineHeights.push(lh);
-        totalTextHeight += lh + (i < items.length - 1 ? 4 * userScale : 0);
-      }
 
-      const cardH = Math.max(90 * cardScale * bScale, totalTextHeight + 24 * cardScale);
-      const cardW = Math.min(width * 0.85, 440) * cardScale * bScale;
-      const radius = Math.min(cardH * 0.45, (track.badgeBorderRadius !== undefined ? track.badgeBorderRadius : 16) * cardScale);
+      if (isDetailsSeparate) {
+        // Standalone Frosted Glass Cover Art card (Track Details rendered independently below)
+        const cardSize = Math.min(width, height) * 0.22 * cardScale * bScale;
+        const radius = Math.min(cardSize * 0.42, (track.badgeBorderRadius !== undefined ? track.badgeBorderRadius : 18) * cardScale);
 
-      ctx.save();
-      ctx.translate(centerX, centerY + offsetY);
-      if (tiltAngle !== 0) ctx.rotate(tiltAngle);
-      ctx.scale(scaleBoostX, scaleBoostY);
-      ctx.globalAlpha = bOpacity;
+        ctx.save();
+        ctx.translate(centerX, centerY + offsetY);
+        if (tiltAngle !== 0) ctx.rotate(tiltAngle);
+        ctx.scale(scaleBoostX, scaleBoostY);
+        ctx.globalAlpha = bOpacity;
 
-      const cardX = -cardW / 2;
-      const cardY = -cardH / 2;
+        const cardX = -cardSize / 2;
+        const cardY = -cardSize / 2;
 
-      // Glass background
-      ctx.beginPath();
-      ctx.roundRect(cardX, cardY, cardW, cardH, radius);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-      ctx.shadowColor = track.badgeBeatGlow ? (track.badgeBorderColor || track.accentColor || 'rgba(0, 0, 0, 0.5)') : 'rgba(0, 0, 0, 0.5)';
-      ctx.shadowBlur = track.badgeBeatGlow ? 22 + beatIntensity * 26 : 20;
-      ctx.fill();
+        ctx.beginPath();
+        ctx.roundRect(cardX, cardY, cardSize, cardSize, radius);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+        ctx.shadowColor = track.badgeBeatGlow ? (track.badgeBorderColor || track.accentColor || 'rgba(0, 0, 0, 0.5)') : 'rgba(0, 0, 0, 0.5)';
+        ctx.shadowBlur = track.badgeBeatGlow ? 22 + beatIntensity * 26 : 20;
+        ctx.fill();
 
-      // Border
-      const isZeroBorder = track.badgeBorderWidth === 0;
-      const glassBorderCol = isZeroBorder ? 'rgba(255, 255, 255, 0.22)' : (track.badgeBorderColor || 'rgba(255, 255, 255, 0.22)');
-      const glassBorderW = isZeroBorder ? 1.2 * userScale : Math.max(1, (track.badgeBorderWidth ?? 2) * userScale * 0.5);
-      ctx.strokeStyle = glassBorderCol;
-      ctx.lineWidth = glassBorderW;
-      ctx.stroke();
+        const isZeroBorder = track.badgeBorderWidth === 0;
+        const glassBorderCol = isZeroBorder ? 'rgba(255, 255, 255, 0.22)' : (track.badgeBorderColor || 'rgba(255, 255, 255, 0.22)');
+        const glassBorderW = isZeroBorder ? 1.2 * userScale : Math.max(1, (track.badgeBorderWidth ?? 2) * userScale * 0.5);
+        ctx.strokeStyle = glassBorderCol;
+        ctx.lineWidth = glassBorderW;
+        ctx.stroke();
 
-      // Cover image inside card
-      const imgSize = cardH - 20 * cardScale;
-      const imgX = cardX + 10 * cardScale;
-      const imgY = cardY + 10 * cardScale;
-      ctx.save();
-      ctx.beginPath();
-      ctx.roundRect(imgX, imgY, imgSize, imgSize, Math.max(6, radius * 0.55));
-      ctx.clip();
-      if (this.coverImage && this.coverImage.complete) {
-        ctx.drawImage(this.coverImage, imgX, imgY, imgSize, imgSize);
-      } else {
-        ctx.fillStyle = track.accentColor;
-        ctx.fillRect(imgX, imgY, imgSize, imgSize);
-      }
-      ctx.restore();
+        const pad = 10 * cardScale;
+        const imgSize = Math.max(20, cardSize - pad * 2);
+        const imgX = cardX + pad;
+        const imgY = cardY + pad;
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(imgX, imgY, imgSize, imgSize, Math.max(6, radius * 0.6));
+        ctx.clip();
+        if (this.coverImage && this.coverImage.complete) {
+          ctx.drawImage(this.coverImage, imgX, imgY, imgSize, imgSize);
+        } else {
+          ctx.fillStyle = track.accentColor;
+          ctx.fillRect(imgX, imgY, imgSize, imgSize);
+        }
+        ctx.restore();
 
-      // Texts
-      const textX = imgX + imgSize + 16 * cardScale;
-      const maxTextW = cardW - imgSize - 30 * cardScale;
-      let curTextY = cardY + (cardH - totalTextHeight) / 2;
-
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-        const lh = lineHeights[i];
-        this.renderTrackTextLine(
-          ctx,
-          item.text,
-          textX,
-          curTextY + lh / 2,
-          maxTextW,
-          {
-            fontFamily: item.fontFamily,
-            fontStyle: item.fontStyle,
-            fontSize: item.fontSize,
-            fontEffect: item.fontEffect,
-            color: item.color,
-            accentColor: track.accentColor || '#f97316',
+        if (track.badgeBorderEffectEnabled) {
+          const rectPerim = 4 * cardSize - (8 - 2 * Math.PI) * radius;
+          this.renderBadgeBorderEffect(ctx, {
+            effect: track.badgeBorderEffect || 'glow',
+            tracePath: () => {
+              ctx.beginPath();
+              ctx.roundRect(cardX, cardY, cardSize, cardSize, radius);
+            },
+            getPoints: (cnt) => this.sampleRoundedRectPerimeter(cardX, cardY, cardSize, cardSize, radius, cnt),
+            perimeterLength: Math.max(60, rectPerim),
+            bounds: { cx: 0, cy: 0, radius: cardSize * 0.55 },
+            borderColor: track.badgeBorderColor || track.accentColor || '#06b6d4',
+            secondaryColor: track.badgeBorderEffectSecondaryColor || '#ec4899',
+            borderWidth: Math.max(2, (track.badgeBorderWidth ?? 4) * userScale),
+            speed: track.badgeBorderEffectSpeed ?? 1.0,
+            intensity: track.badgeBorderEffectIntensity ?? 1.0,
             beatIntensity,
-            alignment: 'left',
-          }
-        );
-        curTextY += lh + 4 * userScale;
+            userScale,
+          });
+        }
+
+        ctx.restore();
+      } else {
+        const items = showTrackDetails ? this.getTrackDetailItems(track, detailsScale) : [];
+        let totalTextHeight = 0;
+        const lineHeights: number[] = [];
+        for (let i = 0; i < items.length; i++) {
+          const lh = items[i].fontSize * 1.25;
+          lineHeights.push(lh);
+          totalTextHeight += lh + (i < items.length - 1 ? 4 * detailsScale : 0);
+        }
+
+        const cardH = Math.max(90 * cardScale * bScale, totalTextHeight + 24 * cardScale);
+        const cardW = Math.min(width * 0.85, 440) * cardScale * bScale;
+        const radius = Math.min(cardH * 0.45, (track.badgeBorderRadius !== undefined ? track.badgeBorderRadius : 16) * cardScale);
+
+        ctx.save();
+        ctx.translate(centerX, centerY + offsetY);
+        if (tiltAngle !== 0) ctx.rotate(tiltAngle);
+        ctx.scale(scaleBoostX, scaleBoostY);
+        ctx.globalAlpha = bOpacity;
+
+        const cardX = -cardW / 2;
+        const cardY = -cardH / 2;
+
+        // Glass background
+        ctx.beginPath();
+        ctx.roundRect(cardX, cardY, cardW, cardH, radius);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+        ctx.shadowColor = track.badgeBeatGlow ? (track.badgeBorderColor || track.accentColor || 'rgba(0, 0, 0, 0.5)') : 'rgba(0, 0, 0, 0.5)';
+        ctx.shadowBlur = track.badgeBeatGlow ? 22 + beatIntensity * 26 : 20;
+        ctx.fill();
+
+        // Border
+        const isZeroBorder = track.badgeBorderWidth === 0;
+        const glassBorderCol = isZeroBorder ? 'rgba(255, 255, 255, 0.22)' : (track.badgeBorderColor || 'rgba(255, 255, 255, 0.22)');
+        const glassBorderW = isZeroBorder ? 1.2 * userScale : Math.max(1, (track.badgeBorderWidth ?? 2) * userScale * 0.5);
+        ctx.strokeStyle = glassBorderCol;
+        ctx.lineWidth = glassBorderW;
+        ctx.stroke();
+
+        // Cover image inside card
+        const imgSize = cardH - 20 * cardScale;
+        const imgX = cardX + 10 * cardScale;
+        const imgY = cardY + 10 * cardScale;
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(imgX, imgY, imgSize, imgSize, Math.max(6, radius * 0.55));
+        ctx.clip();
+        if (this.coverImage && this.coverImage.complete) {
+          ctx.drawImage(this.coverImage, imgX, imgY, imgSize, imgSize);
+        } else {
+          ctx.fillStyle = track.accentColor;
+          ctx.fillRect(imgX, imgY, imgSize, imgSize);
+        }
+        ctx.restore();
+
+        // Texts
+        const textX = imgX + imgSize + 16 * cardScale;
+        const maxTextW = cardW - imgSize - 30 * cardScale;
+        let curTextY = cardY + (cardH - totalTextHeight) / 2;
+
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i];
+          const lh = lineHeights[i];
+          this.renderTrackTextLine(
+            ctx,
+            item.text,
+            textX,
+            curTextY + lh / 2,
+            maxTextW,
+            {
+              fontFamily: item.fontFamily,
+              fontStyle: item.fontStyle,
+              fontWeight: item.fontWeight,
+              isItalic: item.isItalic,
+              isUppercase: item.isUppercase,
+              fontSize: item.fontSize,
+              fontEffect: item.fontEffect,
+              color: item.color,
+              accentColor: track.accentColor || '#f97316',
+              beatIntensity,
+              alignment: 'left',
+            }
+          );
+          curTextY += lh + 4 * detailsScale;
+        }
+
+        // Badge Border Effect on Frosted Glass Card
+        if (track.badgeBorderEffectEnabled) {
+          const rectPerim = 2 * (cardW + cardH) - (8 - 2 * Math.PI) * radius;
+          this.renderBadgeBorderEffect(ctx, {
+            effect: track.badgeBorderEffect || 'glow',
+            tracePath: () => {
+              ctx.beginPath();
+              ctx.roundRect(cardX, cardY, cardW, cardH, radius);
+            },
+            getPoints: (cnt) => this.sampleRoundedRectPerimeter(cardX, cardY, cardW, cardH, radius, cnt),
+            perimeterLength: Math.max(60, rectPerim),
+            bounds: { cx: 0, cy: 0, radius: Math.max(cardW, cardH) * 0.55 },
+            borderColor: track.badgeBorderColor || track.accentColor || '#06b6d4',
+            secondaryColor: track.badgeBorderEffectSecondaryColor || '#ec4899',
+            borderWidth: Math.max(2, (track.badgeBorderWidth ?? 4) * userScale),
+            speed: track.badgeBorderEffectSpeed ?? 1.0,
+            intensity: track.badgeBorderEffectIntensity ?? 1.0,
+            beatIntensity,
+            userScale,
+          });
+        }
+
+        ctx.restore();
       }
 
-      // Badge Border Effect on Frosted Glass Card
-      if (track.badgeBorderEffectEnabled) {
-        const rectPerim = 2 * (cardW + cardH) - (8 - 2 * Math.PI) * radius;
-        this.renderBadgeBorderEffect(ctx, {
-          effect: track.badgeBorderEffect || 'glow',
-          tracePath: () => {
-            ctx.beginPath();
-            ctx.roundRect(cardX, cardY, cardW, cardH, radius);
-          },
-          getPoints: (cnt) => this.sampleRoundedRectPerimeter(cardX, cardY, cardW, cardH, radius, cnt),
-          perimeterLength: Math.max(60, rectPerim),
-          bounds: { cx: 0, cy: 0, radius: Math.max(cardW, cardH) * 0.55 },
-          borderColor: track.badgeBorderColor || track.accentColor || '#06b6d4',
-          secondaryColor: track.badgeBorderEffectSecondaryColor || '#ec4899',
-          borderWidth: Math.max(2, (track.badgeBorderWidth ?? 4) * userScale),
-          speed: track.badgeBorderEffectSpeed ?? 1.0,
-          intensity: track.badgeBorderEffectIntensity ?? 1.0,
-          beatIntensity,
-          userScale,
-        });
-      }
-
-      ctx.restore();
-
-    } else if (track.cardStyle === 'circular-badge') {
+    } else if (showCoverArt && track.cardStyle === 'circular-badge') {
       const bScale = track.badgeScale !== undefined ? track.badgeScale : 1.0;
       const bOpacity = track.badgeOpacity !== undefined ? track.badgeOpacity : 1.0;
       const badgeR = Math.min(width, height) * 0.14 * cardScale * bScale;
@@ -5475,7 +6657,7 @@ export class VisualizerRenderer {
 
       ctx.restore();
 
-    } else if (track.cardStyle === 'rotating-badge') {
+    } else if (showCoverArt && track.cardStyle === 'rotating-badge') {
       // --- HUY HIỆU TRÒN XOAY 360° (Rotating Circular Vinyl Badge with Curved Title/Artist Ribbon & Center Art) ---
       const bScale = track.badgeScale !== undefined ? track.badgeScale : 1.0;
       const bOpacity = track.badgeOpacity !== undefined ? track.badgeOpacity : 1.0;
@@ -5636,7 +6818,7 @@ export class VisualizerRenderer {
 
       ctx.restore();
 
-    } else if (track.cardStyle === 'triangle-badge') {
+    } else if (showCoverArt && track.cardStyle === 'triangle-badge') {
       // --- TRIANGLE BADGE (Rounded Equilateral Triangle Frame with Artwork & Border Effects) ---
       const bScale = track.badgeScale !== undefined ? track.badgeScale : 1.0;
       const bOpacity = track.badgeOpacity !== undefined ? track.badgeOpacity : 1.0;
@@ -5733,7 +6915,7 @@ export class VisualizerRenderer {
 
       ctx.restore();
 
-    } else if (track.cardStyle === 'logo-badge') {
+    } else if (showCoverArt && track.cardStyle === 'logo-badge') {
       // --- PNG BADGE (Clean transparent rendering without any circular background disc) ---
       const bScale = track.badgeScale !== undefined ? track.badgeScale : 1.0;
       const bOpacity = track.badgeOpacity !== undefined ? track.badgeOpacity : 1.0;
@@ -5806,11 +6988,11 @@ export class VisualizerRenderer {
       }
 
       ctx.restore();
-    } else if (track.cardStyle === 'horizontal-rounded-card') {
-      // --- NEW BADGE STYLE: Horizontal Card with Thick Rounded Cover Frame & 3-Tier Track Details ---
+    } else if (showCoverArt && track.cardStyle === 'horizontal-rounded-card') {
+      // --- Horizontal Card with Thick Rounded Cover Frame & 3-Tier Track Details ---
       const bScale = track.badgeScale !== undefined ? track.badgeScale : 1.0;
       const bOpacity = track.badgeOpacity !== undefined ? track.badgeOpacity : 1.0;
-      const items = this.getTrackDetailItems(track, userScale);
+      const items = (!isDetailsSeparate && showTrackDetails) ? this.getTrackDetailItems(track, detailsScale) : [];
       const boxSize = Math.min(width, height) * 0.20 * cardScale * bScale;
       const radius = Math.min(boxSize * 0.38, (track.badgeBorderRadius !== undefined ? track.badgeBorderRadius : 26) * userScale);
       const borderW = Math.max(0, (track.badgeBorderWidth !== undefined ? track.badgeBorderWidth : 6) * userScale);
@@ -5823,7 +7005,7 @@ export class VisualizerRenderer {
       ctx.scale(scaleBoostX, scaleBoostY);
       ctx.globalAlpha = bOpacity;
 
-      // Measure max text width and calculate heights
+      // Measure max text width and calculate heights (only when attached side-by-side)
       let maxTextW = 0;
       let totalTextH = 0;
       const itemSpacings: number[] = [];
@@ -5839,17 +7021,18 @@ export class VisualizerRenderer {
         const lineH = item.fontSize * 1.25;
         totalTextH += lineH;
         if (i < items.length - 1) {
-          const spacing = this.getItemGap(items[i].key, items[i + 1].key, track, userScale);
+          const spacing = this.getItemGap(items[i].key, items[i + 1].key, track, detailsScale);
           totalTextH += spacing;
           itemSpacings.push(spacing);
         }
       }
 
-      const totalCardW = boxSize + gap + Math.max(maxTextW, 80 * userScale);
+      const hasInlineText = !isDetailsSeparate && items.length > 0;
+      const totalCardW = hasInlineText ? (boxSize + gap + Math.max(maxTextW, 80 * userScale)) : boxSize;
       const startX = -totalCardW / 2;
 
-      // Optional backdrop container if boxBackground is enabled
-      if (track.boxBackground) {
+      // Optional backdrop container if boxBackground is enabled (linked mode)
+      if (hasInlineText && track.boxBackground) {
         const padX = 18 * userScale;
         const padY = 16 * userScale;
         const bgW = totalCardW + padX * 2;
@@ -5862,7 +7045,7 @@ export class VisualizerRenderer {
         ctx.fill();
       }
 
-      // 1. Cover Box on the Left
+      // 1. Cover Box (Centered when detached, Left when attached)
       const coverX = startX;
       const coverY = -boxSize / 2;
 
@@ -5937,66 +7120,89 @@ export class VisualizerRenderer {
         });
       }
 
-      // 2. Track Details on the Right (Left-aligned, vertically centered with the cover)
-      const textX = coverX + boxSize + gap;
-      let curY = -totalTextH / 2;
+      // 2. Track Details on the Right (only when linked side-by-side)
+      if (hasInlineText) {
+        const textX = coverX + boxSize + gap;
+        let curY = -totalTextH / 2;
 
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-        const lineH = item.fontSize * 1.25;
-        const lineCenterY = curY + lineH / 2;
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i];
+          const lineH = item.fontSize * 1.25;
+          const lineCenterY = curY + lineH / 2;
 
-        this.renderTrackTextLine(
-          ctx,
-          item.text,
-          textX,
-          lineCenterY,
-          width * 0.6,
-          {
-            fontFamily: item.fontFamily,
-            fontStyle: item.fontStyle,
-            fontWeight: item.fontWeight,
-            isItalic: item.isItalic,
-            isUppercase: item.isUppercase,
-            fontSize: item.fontSize,
-            fontEffect: item.fontEffect,
-            color: item.color,
-            accentColor: track.accentColor || borderColor,
-            beatIntensity,
-            alignment: 'left',
-          }
-        );
+          this.renderTrackTextLine(
+            ctx,
+            item.text,
+            textX,
+            lineCenterY,
+            width * 0.6,
+            {
+              fontFamily: item.fontFamily,
+              fontStyle: item.fontStyle,
+              fontWeight: item.fontWeight,
+              isItalic: item.isItalic,
+              isUppercase: item.isUppercase,
+              fontSize: item.fontSize,
+              fontEffect: item.fontEffect,
+              color: item.color,
+              accentColor: track.accentColor || borderColor,
+              beatIntensity,
+              alignment: 'left',
+            }
+          );
 
-        curY += lineH + (itemSpacings[i] || 0);
+          curY += lineH + (itemSpacings[i] || 0);
+        }
       }
 
       ctx.restore();
     }
 
-    // Render Title, Subtitle, & Artist for vinyl, circular badge, rotating badge, triangle badge, logo badge, or minimal tag
-    if (track.cardStyle === 'vinyl' || track.cardStyle === 'circular-badge' || track.cardStyle === 'rotating-badge' || track.cardStyle === 'triangle-badge' || track.cardStyle === 'logo-badge' || track.cardStyle === 'minimal-tag') {
-      const items = this.getTrackDetailItems(track, userScale);
+    // Render Track Details & Titles Group (Independent position when detailsSeparatePosition !== false, or linked below Cover Art)
+    const shouldRenderDetachedDetails =
+      showTrackDetails &&
+      (track.cardStyle === 'vinyl' ||
+        track.cardStyle === 'circular-badge' ||
+        track.cardStyle === 'rotating-badge' ||
+        track.cardStyle === 'triangle-badge' ||
+        track.cardStyle === 'logo-badge' ||
+        track.cardStyle === 'minimal-tag' ||
+        isDetailsSeparate ||
+        !showCoverArt);
+
+    if (shouldRenderDetachedDetails) {
+      const items = this.getTrackDetailItems(track, detailsScale);
 
       if (items.length > 0) {
         const bScale = track.badgeScale !== undefined ? track.badgeScale : 1.0;
-        const offsetBelow = track.cardStyle === 'minimal-tag' 
-          ? 0 
-          : (track.cardStyle === 'vinyl' 
-              ? Math.min(width, height) * 0.18 * cardScale + 30 * userScale 
-              : (track.cardStyle === 'rotating-badge'
-                  ? Math.min(width, height) * 0.16 * cardScale * bScale + (track.vinylTextSpacing !== undefined ? track.vinylTextSpacing : 28) * userScale
-                  : (track.cardStyle === 'triangle-badge'
-                      ? Math.min(width, height) * 0.175 * cardScale * bScale * 0.68 + (track.vinylTextSpacing !== undefined ? track.vinylTextSpacing : 28) * userScale
-                      : (track.cardStyle === 'logo-badge'
-                          ? Math.min(width, height) * 0.14 * cardScale * bScale + 30 * userScale
-                          : Math.min(width, height) * 0.14 * cardScale * bScale + 26 * userScale))));
-
-        const textY = centerY + offsetBelow + (jumpStyle === 'bounce-up' ? offsetY * 0.45 : 0);
         const alignment = track.alignment || 'center';
 
-        let drawX = centerX;
-        if (alignment === 'left') drawX = centerX - (width * 0.38);
-        if (alignment === 'right') drawX = centerX + (width * 0.38);
+        let drawX: number;
+        let textY: number;
+
+        if (isDetailsSeparate) {
+          const detXPercent = track.detailsPositionX !== undefined ? track.detailsPositionX : posXPercent;
+          const detYPercent = track.detailsPositionY !== undefined ? track.detailsPositionY : Math.min(88, posYPercent + 18);
+          drawX = (width * detXPercent) / 100;
+          textY = (height * detYPercent) / 100;
+        } else {
+          const offsetBelow = track.cardStyle === 'minimal-tag' || !showCoverArt
+            ? 0
+            : (track.cardStyle === 'vinyl'
+                ? Math.min(width, height) * 0.18 * cardScale + 30 * userScale
+                : (track.cardStyle === 'rotating-badge'
+                    ? Math.min(width, height) * 0.16 * cardScale * bScale + (track.vinylTextSpacing !== undefined ? track.vinylTextSpacing : 28) * userScale
+                    : (track.cardStyle === 'triangle-badge'
+                        ? Math.min(width, height) * 0.175 * cardScale * bScale * 0.68 + (track.vinylTextSpacing !== undefined ? track.vinylTextSpacing : 28) * userScale
+                        : (track.cardStyle === 'logo-badge'
+                            ? Math.min(width, height) * 0.14 * cardScale * bScale + 30 * userScale
+                            : Math.min(width, height) * 0.14 * cardScale * bScale + 26 * userScale))));
+
+          textY = centerY + offsetBelow + (jumpStyle === 'bounce-up' ? offsetY * 0.45 : 0);
+          drawX = centerX;
+          if (alignment === 'left') drawX = centerX - (width * 0.38);
+          if (alignment === 'right') drawX = centerX + (width * 0.38);
+        }
 
         // Measure heights & widths for layout
         let maxW = 0;
@@ -6016,30 +7222,38 @@ export class VisualizerRenderer {
           lineHeights.push(lh);
           totalH += lh;
           if (i < items.length - 1) {
-            const g = this.getItemGap(items[i].key, items[i + 1].key, track, userScale);
+            const g = this.getItemGap(items[i].key, items[i + 1].key, track, detailsScale);
             gaps.push(g);
             totalH += g;
           }
         }
 
-        // Optional Frosted Background Box for minimal tag or texts
-        if (track.boxBackground) {
+        // Optional Frosted Background Box for Track Details (also auto-styled for detached glass-card)
+        const showGlassBackdrop = isDetailsSeparate && track.cardStyle === 'glass-card';
+        if (track.boxBackground || showGlassBackdrop) {
           ctx.save();
-          const boxPadX = 32 * userScale;
-          const boxPadY = 16 * userScale;
+          const boxPadX = 32 * detailsScale;
+          const boxPadY = 16 * detailsScale;
           const boxW = maxW + boxPadX;
           const boxH = totalH + boxPadY;
 
           let boxLeft = drawX - boxW / 2;
-          if (alignment === 'left') boxLeft = drawX - 16 * userScale;
-          if (alignment === 'right') boxLeft = drawX - boxW + 16 * userScale;
+          if (alignment === 'left') boxLeft = drawX - 16 * detailsScale;
+          if (alignment === 'right') boxLeft = drawX - boxW + 16 * detailsScale;
 
           ctx.beginPath();
-          ctx.roundRect(boxLeft, textY - boxH / 2, boxW, boxH, 14 * userScale);
-          ctx.fillStyle = track.boxBgColor || 'rgba(0, 0, 0, 0.65)';
+          ctx.roundRect(boxLeft, textY - boxH / 2, boxW, boxH, 14 * detailsScale);
+          ctx.fillStyle = track.boxBackground
+            ? (track.boxBgColor || 'rgba(0, 0, 0, 0.65)')
+            : 'rgba(15, 23, 42, 0.72)';
           ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
           ctx.shadowBlur = 14;
           ctx.fill();
+          if (showGlassBackdrop) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+            ctx.lineWidth = 1.2 * detailsScale;
+            ctx.stroke();
+          }
           ctx.restore();
         }
 
@@ -8915,7 +10129,8 @@ export class VisualizerRenderer {
       case '3d-fluid-shape':
       case '3d-bezier-mesh':
       case '3d-raycaster':
-      case '3d-spiral-galaxy': {
+      case '3d-spiral-galaxy':
+      case '3d-exploded-speaker': {
         // Sync background image/video for realistic 3D reflections (e.g. Cyberpunk Wave Terrain)
         if (this.bgImage || this.bgVideo) {
           threeDVisualizerEngine.setBackgroundImage(this.bgImage || this.bgVideo);
@@ -8938,14 +10153,17 @@ export class VisualizerRenderer {
         if (threeCanvas) {
           ctx.save();
 
-          // Apply visualizer scale if enabled (shared scale factor)
+          // Apply independent 3D Visualizer screen position (positionX / positionY %) for direct drag & drop
+          const pos3DX = ((v.positionX !== undefined ? v.positionX : 50) / 100) * width;
+          const pos3DY = ((v.positionY !== undefined ? v.positionY : 50) / 100) * height;
+          ctx.translate(pos3DX, pos3DY);
+
+          // Apply visualizer scale around its screen anchor
           if (v.scale !== 1.0) {
-            ctx.translate(width / 2, height / 2);
             ctx.scale(v.scale, v.scale);
-            ctx.translate(-width / 2, -height / 2);
           }
 
-          ctx.drawImage(threeCanvas, 0, 0, width, height);
+          ctx.drawImage(threeCanvas, -width / 2, -height / 2, width, height);
           ctx.restore();
         }
         break;

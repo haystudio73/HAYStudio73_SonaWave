@@ -27,7 +27,9 @@ import {
 } from './types';
 import {
   DEFAULT_VISUALIZER,
+  DEFAULT_VISUALIZER_3D,
   DEFAULT_LOW_HARDWARE_VISUALIZER,
+  normalizeSplitVisualizers,
   DEFAULT_LYRICS,
   DEFAULT_BACKGROUND,
   DEFAULT_PARTICLES,
@@ -108,6 +110,7 @@ import {
 
 import {
   BarChart2,
+  Box,
   FileText,
   ImageIcon,
   Layers,
@@ -125,6 +128,7 @@ export function App() {
   // 1. Core Studio Configurations
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('9:16');
   const [visualizer, setVisualizer] = useState<VisualizerConfig>(DEFAULT_VISUALIZER);
+  const [visualizer3D, setVisualizer3D] = useState<VisualizerConfig>(DEFAULT_VISUALIZER_3D);
   const [lyricsConfig, setLyricsConfig] = useState<LyricsConfig>(DEFAULT_LYRICS);
   const [playlist, setPlaylist] = useState<PlaylistConfig>(() => {
     const canAutoLoad = shouldAutoLoadOnStartup(getInitialAutoSaveEnabled());
@@ -246,8 +250,8 @@ export function App() {
 
   // 3. UI Navigation & Modals
   const [activeTab, setActiveTab] = useState<
-    'visualizer' | 'lyrics' | 'background' | 'overlay' | 'bgeffects' | 'filmlight' | 'colorgrading' | 'track' | 'textboxes' | 'playlist' | 'lottie'
-  >('visualizer');
+    'visualizer2d' | 'visualizer3d' | 'lyrics' | 'background' | 'overlay' | 'bgeffects' | 'filmlight' | 'colorgrading' | 'track' | 'textboxes' | 'playlist' | 'lottie'
+  >('visualizer2d');
 
   // Desktop Horizontal Tab Scrolling State & Navigation
   const tabsContainerRef = useRef<HTMLDivElement>(null);
@@ -520,6 +524,9 @@ export function App() {
   const visualizerRef = useRef(visualizer);
   visualizerRef.current = visualizer;
 
+  const visualizer3DRef = useRef(visualizer3D);
+  visualizer3DRef.current = visualizer3D;
+
   const lyricsConfigRef = useRef(lyricsConfig);
   lyricsConfigRef.current = lyricsConfig;
 
@@ -586,6 +593,7 @@ export function App() {
       saveAutoSave({
         aspectRatio,
         visualizer,
+        visualizer3D,
         lyricsConfig,
         lyricsData,
         background,
@@ -618,6 +626,7 @@ export function App() {
     autoSaveEnabled,
     aspectRatio,
     visualizer,
+    visualizer3D,
     lyricsConfig,
     lyricsData,
     background,
@@ -658,7 +667,12 @@ export function App() {
 
     if (autoSaved && autoSaved.visualizer) {
       setAspectRatio(autoSaved.aspectRatio || '9:16');
-      setVisualizer(autoSaved.visualizer);
+      const { visualizer2D, visualizer3D: normalized3D } = normalizeSplitVisualizers(
+        autoSaved.visualizer,
+        autoSaved.visualizer3D
+      );
+      setVisualizer(visualizer2D);
+      setVisualizer3D(normalized3D);
       setLyricsConfig(autoSaved.lyricsConfig);
       setLyricsData(autoSaved.lyricsData);
       setBackground(autoSaved.background);
@@ -801,6 +815,7 @@ export function App() {
 
       setDetectedBpm(demoBpm);
       setVisualizer((prev) => ({ ...prev, bpm: demoBpm }));
+      setVisualizer3D((prev) => ({ ...prev, bpm: demoBpm }));
 
       const fileName = `${sampleTitle.replace(/\s+/g, '_')}.wav`;
       setAudioFileName(fileName);
@@ -939,6 +954,11 @@ export function App() {
             bpm: bpmRes.bpm,
             syncBpmPulse: true,
           }));
+          setVisualizer3D((prev) => ({
+            ...prev,
+            bpm: bpmRes.bpm,
+            syncBpmPulse: true,
+          }));
         }
       } catch (err) {
         console.warn('Auto BPM detection failed:', err);
@@ -957,6 +977,10 @@ export function App() {
       if (bpmRes && bpmRes.bpm > 0) {
         setDetectedBpm(bpmRes.bpm);
         setVisualizer((prev) => ({
+          ...prev,
+          bpm: bpmRes.bpm,
+        }));
+        setVisualizer3D((prev) => ({
           ...prev,
           bpm: bpmRes.bpm,
         }));
@@ -1048,6 +1072,7 @@ export function App() {
     if (targetTrack.bpm) {
       setDetectedBpm(targetTrack.bpm);
       setVisualizer((prev) => ({ ...prev, bpm: targetTrack.bpm }));
+      setVisualizer3D((prev) => ({ ...prev, bpm: targetTrack.bpm }));
     }
 
     if (audioEngineRef.current && audioRef.current) {
@@ -1335,7 +1360,12 @@ export function App() {
   // Load Saved Project
   const handleLoadProject = (project: SavedProject) => {
     setAspectRatio(project.aspectRatio);
-    setVisualizer(project.visualizer);
+    const { visualizer2D, visualizer3D: normalized3D } = normalizeSplitVisualizers(
+      project.visualizer,
+      project.visualizer3D
+    );
+    setVisualizer(visualizer2D);
+    setVisualizer3D(normalized3D);
     setLyricsConfig(project.lyricsConfig);
     setLyricsData(project.lyricsData);
     setBackground(project.background);
@@ -1404,6 +1434,7 @@ export function App() {
     // 3. Reset all visualizer and scene configurations
     setAspectRatio('9:16');
     setVisualizer(isLowHardware ? { ...DEFAULT_LOW_HARDWARE_VISUALIZER } : { ...DEFAULT_VISUALIZER });
+    setVisualizer3D({ ...DEFAULT_VISUALIZER_3D });
     setLyricsConfig(DEFAULT_LYRICS);
     setLyricsData([]);
     setBackground(DEFAULT_BACKGROUND);
@@ -1466,7 +1497,12 @@ export function App() {
   // Apply Preset Theme
   const handleSelectPresetTheme = (theme: PresetTheme) => {
     setAspectRatio(theme.aspectRatio || '9:16');
-    setVisualizer(theme.visualizer || DEFAULT_VISUALIZER);
+    const { visualizer2D, visualizer3D: normalized3D } = normalizeSplitVisualizers(
+      theme.visualizer,
+      theme.visualizer3D
+    );
+    setVisualizer(visualizer2D);
+    setVisualizer3D(normalized3D);
     const targetLyrics = theme.lyrics || DEFAULT_LYRICS;
     if (targetLyrics.style === 'karaoke-duo' && lyricsConfig.style !== 'karaoke-duo') {
       setLyricsData(prev => convertLyricsTo2LineKaraokeTiming(prev));
@@ -1670,7 +1706,8 @@ export function App() {
             isExportingRef.current ? false : highPerformanceRenderRef.current,
             lottiesRef.current,
             cumulativePlaylistTime,
-            overlayLayersRef.current
+            overlayLayersRef.current,
+            visualizer3DRef.current
           );
 
           // Fast blit from OffscreenCanvas to export target if exporting
@@ -2183,6 +2220,10 @@ export function App() {
           onToggleVisualizerVisible={() =>
             setVisualizer((prev) => ({ ...prev, visible: prev.visible === false ? true : false }))
           }
+          isVisualizer3DVisible={visualizer3D.visible !== false}
+          onToggleVisualizer3DVisible={() =>
+            setVisualizer3D((prev) => ({ ...prev, visible: prev.visible === false ? true : false }))
+          }
           showBottomCredit={visualizer.showBottomCredit !== false}
           onToggleBottomCredit={() =>
             setVisualizer((prev) => ({ ...prev, showBottomCredit: prev.showBottomCredit === false ? true : false }))
@@ -2197,6 +2238,8 @@ export function App() {
           onUpdateTrack={(partial) => setTrack((prev) => ({ ...prev, ...partial }))}
           visualizer={visualizer}
           onUpdateVisualizer={(partial) => setVisualizer((prev) => ({ ...prev, ...partial }))}
+          visualizer3D={visualizer3D}
+          onUpdateVisualizer3D={(partial) => setVisualizer3D((prev) => ({ ...prev, ...partial }))}
           lyricsConfig={lyricsConfig}
           onUpdateLyricsConfig={(partial) => setLyricsConfig((prev) => ({ ...prev, ...partial }))}
           onUploadLyricsFile={(file) => {
@@ -2285,20 +2328,50 @@ export function App() {
                 <span className="hidden sm:inline">{TRANSLATIONS[language].tabTrack}</span>
               </button>
 
-              {/* 3. Visualizer - Sóng Nhạc */}
+              {/* 3A. Visualizer 2D - Sóng Nhạc 2D */}
               <button
-                data-tab="visualizer"
-                onClick={() => setActiveTab('visualizer')}
-                title={TRANSLATIONS[language].tabVisualizer}
-                aria-label={TRANSLATIONS[language].tabVisualizer}
-                className={`p-2 sm:px-2.5 sm:py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                  activeTab === 'visualizer'
+                data-tab="visualizer2d"
+                onClick={() => setActiveTab('visualizer2d')}
+                title={language === 'vi' ? 'Visualizer 2D (Sóng Âm 2D)' : 'Visualizer 2D'}
+                aria-label={language === 'vi' ? 'Visualizer 2D' : 'Visualizer 2D'}
+                className={`p-2 sm:px-2.5 sm:py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 relative ${
+                  activeTab === 'visualizer2d'
                     ? 'bg-rose-600 text-white shadow-md shadow-rose-600/20'
                     : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/50'
                 }`}
               >
                 <BarChart2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                <span className="hidden sm:inline">{TRANSLATIONS[language].tabVisualizer}</span>
+                <span className="hidden sm:inline">Visualizer 2D</span>
+                {visualizer.visible !== false && (
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      activeTab === 'visualizer2d' ? 'bg-white' : 'bg-rose-400'
+                    }`}
+                  />
+                )}
+              </button>
+
+              {/* 3B. Visualizer 3D - Sóng Nhạc 3D.js WebGL */}
+              <button
+                data-tab="visualizer3d"
+                onClick={() => setActiveTab('visualizer3d')}
+                title={language === 'vi' ? 'Visualizer 3D (Three.js WebGL)' : 'Visualizer 3D'}
+                aria-label={language === 'vi' ? 'Visualizer 3D' : 'Visualizer 3D'}
+                className={`p-2 sm:px-2.5 sm:py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 relative ${
+                  activeTab === 'visualizer3d'
+                    ? 'bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-md shadow-indigo-600/25'
+                    : 'text-neutral-400 hover:text-indigo-200 hover:bg-neutral-800/50'
+                }`}
+              >
+                <Box className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${activeTab === 'visualizer3d' ? 'text-white' : 'text-indigo-400'}`} />
+                <span className="hidden sm:inline">Visualizer 3D</span>
+                {visualizer3D.visible !== false && (
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      activeTab === 'visualizer3d' ? 'bg-white' : 'bg-indigo-400'
+                    }`}
+                  />
+                )}
               </button>
 
               {/* 4. Lyrics - Lời Nhạc / Karaoke */}
@@ -2494,14 +2567,29 @@ export function App() {
               <TrackTab track={track} onChange={setTrack} language={language} playlist={playlist} />
             )}
 
-            {/* 3. Visualizer Content */}
-            {activeTab === 'visualizer' && (
+            {/* 3A. Visualizer 2D Content */}
+            {activeTab === 'visualizer2d' && (
               <VisualizerTab
+                mode="2d"
                 config={visualizer}
                 onChange={setVisualizer}
                 detectedBpm={detectedBpm}
                 isDetectingBpm={isDetectingBpm}
                 onReDetectBpm={handleReDetectBpm}
+                language={language}
+              />
+            )}
+
+            {/* 3B. Visualizer 3D Content */}
+            {activeTab === 'visualizer3d' && (
+              <VisualizerTab
+                mode="3d"
+                config={visualizer3D}
+                onChange={setVisualizer3D}
+                detectedBpm={detectedBpm}
+                isDetectingBpm={isDetectingBpm}
+                onReDetectBpm={handleReDetectBpm}
+                language={language}
               />
             )}
 
@@ -2623,6 +2711,7 @@ export function App() {
         currentConfig={{
           aspectRatio,
           visualizer,
+          visualizer3D,
           lyrics: lyricsConfig,
           background,
           particles,
@@ -2644,6 +2733,7 @@ export function App() {
         currentConfig={{
           aspectRatio,
           visualizer,
+          visualizer3D,
           lyricsConfig,
           lyricsData,
           background,

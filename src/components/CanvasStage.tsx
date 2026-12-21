@@ -25,7 +25,8 @@ import {
   Eye,
   EyeOff,
   Move,
-  Flame
+  Flame,
+  Box
 } from 'lucide-react';
 import { formatTime } from '../utils/lyricsParser';
 import { LottieItem, TrackMetadata, VisualizerConfig, LyricsConfig } from '../types';
@@ -65,6 +66,8 @@ interface CanvasStageProps {
   onSeekPlaylist?: (globalTime: number) => void;
   isVisualizerVisible?: boolean;
   onToggleVisualizerVisible?: () => void;
+  isVisualizer3DVisible?: boolean;
+  onToggleVisualizer3DVisible?: () => void;
   showBottomCredit?: boolean;
   onToggleBottomCredit?: () => void;
   lotties?: LottieItem[];
@@ -75,6 +78,8 @@ interface CanvasStageProps {
   onUpdateTrack?: (partial: Partial<TrackMetadata>) => void;
   visualizer?: VisualizerConfig;
   onUpdateVisualizer?: (partial: Partial<VisualizerConfig>) => void;
+  visualizer3D?: VisualizerConfig;
+  onUpdateVisualizer3D?: (partial: Partial<VisualizerConfig>) => void;
   lyricsConfig?: LyricsConfig;
   onUpdateLyricsConfig?: (partial: Partial<LyricsConfig>) => void;
   onUploadLyricsFile?: (file: File) => void;
@@ -116,6 +121,8 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
   onSeekPlaylist,
   isVisualizerVisible = true,
   onToggleVisualizerVisible,
+  isVisualizer3DVisible = false,
+  onToggleVisualizer3DVisible,
   showBottomCredit = true,
   onToggleBottomCredit,
   lotties = [],
@@ -126,6 +133,8 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
   onUpdateTrack,
   visualizer,
   onUpdateVisualizer,
+  visualizer3D,
+  onUpdateVisualizer3D,
   lyricsConfig,
   onUpdateLyricsConfig,
   onUploadLyricsFile,
@@ -136,7 +145,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
   const canvasViewportRef = useRef<HTMLDivElement>(null);
   const [isDraggingLottie, setIsDraggingLottie] = useState(false);
   const [activeDragElement, setActiveDragElement] = useState<
-    'lottie' | 'badge' | 'logo' | 'visualizer' | 'track-details' | 'track-title' | 'lyrics' | 'lyrics-duo-1' | 'lyrics-duo-2' | null
+    'lottie' | 'badge' | 'logo' | 'visualizer' | 'visualizer3d' | 'track-details' | 'track-title' | 'lyrics' | 'lyrics-duo-1' | 'lyrics-duo-2' | null
   >(null);
   const [showDirectDragOverlays, setShowDirectDragOverlays] = useState(true);
   const [isDraggingLyricsFile, setIsDraggingLyricsFile] = useState(false);
@@ -353,8 +362,9 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
         });
       } else if (activeDragElement === 'track-details' && onUpdateTrack) {
         onUpdateTrack({
-          positionX: roundedX,
-          positionY: roundedY,
+          detailsSeparatePosition: true,
+          detailsPositionX: roundedX,
+          detailsPositionY: roundedY,
         });
       } else if (activeDragElement === 'track-title' && onUpdateTrack) {
         onUpdateTrack({
@@ -364,6 +374,11 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
         });
       } else if (activeDragElement === 'visualizer' && onUpdateVisualizer) {
         onUpdateVisualizer({
+          positionX: roundedX,
+          positionY: roundedY,
+        });
+      } else if (activeDragElement === 'visualizer3d' && onUpdateVisualizer3D) {
+        onUpdateVisualizer3D({
           positionX: roundedX,
           positionY: roundedY,
         });
@@ -400,7 +415,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
       window.removeEventListener('mousemove', handlePointerMove);
       window.removeEventListener('mouseup', handlePointerUp);
     };
-  }, [activeDragElement, selectedLottie, onUpdateLottie, onUpdateTrack, onUpdateVisualizer, onUpdateLyricsConfig]);
+  }, [activeDragElement, selectedLottie, onUpdateLottie, onUpdateTrack, onUpdateVisualizer, onUpdateVisualizer3D, onUpdateLyricsConfig]);
 
   const handleStageDragOver = (e: React.DragEvent<HTMLDivElement>) => {
     if (!onUploadLyricsFile) return;
@@ -514,106 +529,188 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
             </div>
           )}
 
-          {/* Quick Fullscreen Button in top left corner of canvas */}
-          <button
-            onClick={toggleFullscreen}
-            title={isFullscreen ? 'Thoát toàn màn hình (Esc/F)' : 'Toàn màn hình (F)'}
-            className="absolute top-3 left-3 p-2 rounded-xl bg-black/50 hover:bg-black/80 backdrop-blur-md border border-white/10 text-neutral-300 hover:text-white transition-all cursor-pointer z-10"
-          >
-            {isFullscreen ? (
-              <Minimize2 className="w-4 h-4 text-rose-400" />
-            ) : (
-              <Maximize2 className="w-4 h-4" />
-            )}
-          </button>
-
-          {/* Quick Toggle Visualizer Visibility */}
-          {onToggleVisualizerVisible && (
+          {/* Quick Toolbar in top-left corner of canvas */}
+          <div className="absolute top-3 left-3 flex items-center gap-1.5 z-10">
             <button
-              onClick={onToggleVisualizerVisible}
-              title={
-                isVisualizerVisible
-                  ? (language === 'vi' ? 'Ẩn sóng âm Visualizer' : 'Hide visualizer waveform')
-                  : (language === 'vi' ? 'Hiện sóng âm Visualizer' : 'Show visualizer waveform')
-              }
-              className={`absolute top-3 left-14 p-2 rounded-xl backdrop-blur-md border transition-all cursor-pointer z-10 ${
-                isVisualizerVisible
-                  ? 'bg-black/50 hover:bg-black/80 border-white/10 text-rose-400 hover:text-rose-300'
-                  : 'bg-neutral-900/90 border-rose-500/50 text-neutral-400 hover:text-white'
-              }`}
+              onClick={toggleFullscreen}
+              title={isFullscreen ? 'Thoát toàn màn hình (Esc/F)' : 'Toàn màn hình (F)'}
+              className="p-2 rounded-xl bg-black/50 hover:bg-black/80 backdrop-blur-md border border-white/10 text-neutral-300 hover:text-white transition-all cursor-pointer"
             >
-              {isVisualizerVisible ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4 text-neutral-500" />}
+              {isFullscreen ? (
+                <Minimize2 className="w-4 h-4 text-rose-400" />
+              ) : (
+                <Maximize2 className="w-4 h-4" />
+              )}
             </button>
-          )}
 
-          {/* Quick Toggle Bottom Watermark Credit ("🔥 Visualizer by HAY Studio73") */}
-          {onToggleBottomCredit && (
+            {/* Quick Toggle Visualizer 2D Visibility */}
+            {onToggleVisualizerVisible && (
+              <button
+                onClick={onToggleVisualizerVisible}
+                title={
+                  isVisualizerVisible
+                    ? (language === 'vi' ? 'Ẩn Visualizer 2D' : 'Hide Visualizer 2D')
+                    : (language === 'vi' ? 'Hiện Visualizer 2D' : 'Show Visualizer 2D')
+                }
+                className={`p-2 rounded-xl backdrop-blur-md border transition-all cursor-pointer ${
+                  isVisualizerVisible
+                    ? 'bg-black/50 hover:bg-black/80 border-rose-500/40 text-rose-400 hover:text-rose-300'
+                    : 'bg-neutral-900/90 border-neutral-700 text-neutral-500 hover:text-white'
+                }`}
+              >
+                {isVisualizerVisible ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4 text-neutral-500" />}
+              </button>
+            )}
+
+            {/* Quick Toggle Visualizer 3D Visibility */}
+            {onToggleVisualizer3DVisible && (
+              <button
+                onClick={onToggleVisualizer3DVisible}
+                title={
+                  isVisualizer3DVisible
+                    ? (language === 'vi' ? 'Ẩn Visualizer 3D' : 'Hide Visualizer 3D')
+                    : (language === 'vi' ? 'Hiện Visualizer 3D' : 'Show Visualizer 3D')
+                }
+                className={`p-2 rounded-xl backdrop-blur-md border transition-all cursor-pointer ${
+                  isVisualizer3DVisible
+                    ? 'bg-black/60 hover:bg-black/80 border-indigo-500/60 text-indigo-400 hover:text-indigo-300'
+                    : 'bg-neutral-900/90 border-neutral-700 text-neutral-500 hover:text-white'
+                }`}
+              >
+                <Box className="w-4 h-4" />
+              </button>
+            )}
+
+            {/* Quick Toggle Bottom Watermark Credit ("🔥 Visualizer by HAY Studio73") */}
+            {onToggleBottomCredit && (
+              <button
+                onClick={onToggleBottomCredit}
+                title={
+                  showBottomCredit
+                    ? (language === 'vi' ? 'Ẩn nhãn đáy "Visualizer by HAY Studio73"' : 'Hide bottom "Visualizer by HAY Studio73" credit')
+                    : (language === 'vi' ? 'Hiện nhãn đáy "Visualizer by HAY Studio73"' : 'Show bottom "Visualizer by HAY Studio73" credit')
+                }
+                className={`p-2 rounded-xl backdrop-blur-md border transition-all cursor-pointer ${
+                  showBottomCredit
+                    ? 'bg-black/50 hover:bg-black/80 border-white/10 text-amber-400 hover:text-amber-300'
+                    : 'bg-neutral-900/90 border-neutral-700 text-neutral-500 hover:text-neutral-300'
+                }`}
+              >
+                <Flame className="w-4 h-4" />
+              </button>
+            )}
+
+            {/* Quick Toggle Direct Drag & Drop Overlays */}
             <button
-              onClick={onToggleBottomCredit}
+              type="button"
+              onClick={() => setShowDirectDragOverlays(!showDirectDragOverlays)}
               title={
-                showBottomCredit
-                  ? (language === 'vi' ? 'Ẩn nhãn đáy "Visualizer by HAY Studio73"' : 'Hide bottom "Visualizer by HAY Studio73" credit')
-                  : (language === 'vi' ? 'Hiện nhãn đáy "Visualizer by HAY Studio73"' : 'Show bottom "Visualizer by HAY Studio73" credit')
+                showDirectDragOverlays
+                  ? (language === 'vi' ? 'Đang bật khung Kéo Thả trực tiếp (Click để ẩn)' : 'Direct Drag & Drop active (Click to hide)')
+                  : (language === 'vi' ? 'Bật khung Kéo Thả trực tiếp trên màn hình' : 'Show Direct Drag & Drop handles')
               }
-              className={`absolute top-3 left-[100px] p-2 rounded-xl backdrop-blur-md border transition-all cursor-pointer z-10 ${
-                showBottomCredit
-                  ? 'bg-black/50 hover:bg-black/80 border-white/10 text-amber-400 hover:text-amber-300'
+              className={`p-2 rounded-xl backdrop-blur-md border transition-all cursor-pointer ${
+                showDirectDragOverlays
+                  ? 'bg-black/60 hover:bg-black/80 border-cyan-500/60 text-cyan-400 hover:text-cyan-300 shadow-md shadow-cyan-950/40 ring-1 ring-cyan-500/30'
                   : 'bg-neutral-900/90 border-neutral-700 text-neutral-500 hover:text-neutral-300'
               }`}
             >
-              <Flame className="w-4 h-4" />
+              <Move className="w-4 h-4" />
             </button>
-          )}
+          </div>
 
-          {/* Quick Toggle Direct Drag & Drop Overlays */}
-          <button
-            type="button"
-            onClick={() => setShowDirectDragOverlays(!showDirectDragOverlays)}
-            title={
-              showDirectDragOverlays
-                ? (language === 'vi' ? 'Đang bật khung Kéo Thả trực tiếp (Click để ẩn)' : 'Direct Drag & Drop active (Click to hide)')
-                : (language === 'vi' ? 'Bật khung Kéo Thả trực tiếp trên màn hình' : 'Show Direct Drag & Drop handles')
-            }
-            className={`absolute top-3 left-[142px] p-2 rounded-xl backdrop-blur-md border transition-all cursor-pointer z-10 ${
-              showDirectDragOverlays
-                ? 'bg-black/60 hover:bg-black/80 border-cyan-500/60 text-cyan-400 hover:text-cyan-300 shadow-md shadow-cyan-950/40 ring-1 ring-cyan-500/30'
-                : 'bg-neutral-900/90 border-neutral-700 text-neutral-500 hover:text-neutral-300'
-            }`}
-          >
-            <Move className="w-4 h-4" />
-          </button>
-
-          {/* 1. Direct Drag Handle for Badge */}
-          {showDirectDragOverlays && track && track.showTrackCard && track.cardStyle !== 'hidden' && (
+          {/* 1A. Direct Drag Handle for Ảnh Bìa Album (Cover Art / Badge) */}
+          {showDirectDragOverlays && track && track.showTrackCard && track.cardStyle !== 'hidden' && track.cardStyle !== 'minimal-tag' && track.showCoverArt !== false && (
             <div
               style={{
                 left: `${track.positionX !== undefined ? track.positionX : 50}%`,
-                top: `${track.positionY !== undefined ? track.positionY : 28}%`,
-                width: `${Math.max(90, 160 * (track.scale || 1.0) * (track.badgeScale || 1.0) * 0.75)}px`,
-                height: `${Math.max(90, 160 * (track.scale || 1.0) * (track.badgeScale || 1.0) * 0.75)}px`,
+                top: `${track.positionY !== undefined ? track.positionY : 26}%`,
+                width: `${Math.max(88, 150 * (track.scale || 1.0) * (track.badgeScale || 1.0) * 0.72)}px`,
+                height: `${Math.max(88, 150 * (track.scale || 1.0) * (track.badgeScale || 1.0) * 0.72)}px`,
                 transform: 'translate(-50%, -50%)',
+                touchAction: 'none',
               }}
-              onMouseDown={(e) => {
+              onPointerDown={(e) => {
                 e.stopPropagation();
                 setActiveDragElement('badge');
               }}
-              className={`absolute border-2 border-dashed rounded-full transition-all cursor-grab active:cursor-grabbing z-20 group pointer-events-auto select-none ${
+              className={`absolute border-2 border-dashed rounded-full transition-all cursor-grab active:cursor-grabbing group pointer-events-auto select-none ${
+                activeDragElement === 'badge' || activeTab === 'track' ? 'z-30' : 'z-20'
+              } ${
                 activeDragElement === 'badge'
-                  ? 'border-rose-400 bg-rose-950/35 shadow-lg shadow-rose-500/40 ring-2 ring-rose-400/50'
-                  : 'border-rose-500/60 hover:border-rose-400 bg-rose-950/15 hover:bg-rose-950/25'
+                  ? 'border-amber-400 bg-amber-950/35 shadow-lg shadow-amber-500/40 ring-2 ring-amber-400/50'
+                  : 'border-amber-500/70 hover:border-amber-400 bg-amber-950/15 hover:bg-amber-950/25'
               }`}
             >
-              <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity rounded-full bg-rose-950/40 backdrop-blur-[1px]">
-                <div className="p-1.5 rounded-lg bg-rose-600 text-white shadow-md">
+              <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity rounded-full bg-amber-950/40 backdrop-blur-[1px]">
+                <div className="p-1.5 rounded-lg bg-amber-600 text-white shadow-md">
                   <Move className="w-3.5 h-3.5" />
                 </div>
               </div>
-              <div className="absolute -top-7 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-neutral-900/95 border border-rose-500/60 text-[10px] text-rose-200 whitespace-nowrap shadow pointer-events-none flex items-center gap-1 font-mono">
-                <span>{language === 'vi' ? 'Huy Hiệu (Badge)' : 'Badge'}</span>
-                <span className="text-rose-400">X:{Math.round(track.positionX !== undefined ? track.positionX : 50)}% Y:{Math.round(track.positionY !== undefined ? track.positionY : 28)}%</span>
+              <div className="absolute -top-7 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-neutral-900/95 border border-amber-500/60 text-[10px] text-amber-200 whitespace-nowrap shadow pointer-events-none flex items-center gap-1 font-mono">
+                <span>{language === 'vi' ? 'Ảnh Bìa (Cover Art)' : 'Cover Art'}</span>
+                <span className="text-amber-400">X:{Math.round(track.positionX !== undefined ? track.positionX : 50)}% Y:{Math.round(track.positionY !== undefined ? track.positionY : 26)}%</span>
               </div>
             </div>
           )}
+
+          {/* 1B. Direct Drag Handle for Track Details & Titles (Independent Position) */}
+          {showDirectDragOverlays &&
+            track &&
+            track.showTrackCard &&
+            track.cardStyle !== 'hidden' &&
+            track.showTrackDetails !== false &&
+            (track.showTitle !== false || track.showArtist !== false || track.showSubtitle !== false) && (
+              <div
+                style={{
+                  left: `${
+                    track.detailsSeparatePosition !== false
+                      ? (track.detailsPositionX !== undefined ? track.detailsPositionX : (track.positionX ?? 50))
+                      : (track.positionX !== undefined ? track.positionX : 50)
+                  }%`,
+                  top: `${
+                    track.detailsSeparatePosition !== false
+                      ? (track.detailsPositionY !== undefined ? track.detailsPositionY : Math.min(88, (track.positionY ?? 26) + 18))
+                      : Math.min(92, (track.positionY !== undefined ? track.positionY : 26) + 18)
+                  }%`,
+                  width: '220px',
+                  height: '62px',
+                  transform: 'translate(-50%, -50%)',
+                  touchAction: 'none',
+                }}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  setActiveDragElement('track-details');
+                }}
+                className={`absolute border-2 border-dashed rounded-2xl transition-all cursor-grab active:cursor-grabbing group pointer-events-auto select-none ${
+                  activeDragElement === 'track-details' || activeTab === 'track' ? 'z-30' : 'z-20'
+                } ${
+                  activeDragElement === 'track-details'
+                    ? 'border-rose-400 bg-rose-950/35 shadow-lg shadow-rose-500/40 ring-2 ring-rose-400/50'
+                    : 'border-rose-500/70 hover:border-rose-400 bg-rose-950/15 hover:bg-rose-950/25'
+                }`}
+              >
+                <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity rounded-2xl bg-rose-950/40 backdrop-blur-[1px]">
+                  <div className="p-1.5 rounded-lg bg-rose-600 text-white shadow-md">
+                    <Move className="w-3.5 h-3.5" />
+                  </div>
+                </div>
+                <div className="absolute -top-7 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-neutral-900/95 border border-rose-500/60 text-[10px] text-rose-200 whitespace-nowrap shadow pointer-events-none flex items-center gap-1 font-mono">
+                  <span>{language === 'vi' ? 'Track Details & Titles' : 'Track Details & Titles'}</span>
+                  <span className="text-rose-400">
+                    X:{Math.round(
+                      track.detailsSeparatePosition !== false
+                        ? (track.detailsPositionX !== undefined ? track.detailsPositionX : (track.positionX ?? 50))
+                        : (track.positionX !== undefined ? track.positionX : 50)
+                    )}% Y:{Math.round(
+                      track.detailsSeparatePosition !== false
+                        ? (track.detailsPositionY !== undefined ? track.detailsPositionY : Math.min(88, (track.positionY ?? 26) + 18))
+                        : Math.min(92, (track.positionY !== undefined ? track.positionY : 26) + 18)
+                    )}%
+                  </span>
+                </div>
+              </div>
+            )}
 
           {/* 2. Direct Drag Handle for Logo PNG Watermark */}
           {showDirectDragOverlays && track && track.logoUrl && track.showLogo !== false && (
@@ -679,7 +776,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
             </div>
           )}
 
-          {/* 4. Direct Drag Handle for Visualizer Waveform */}
+          {/* 4. Direct Drag Handle for Visualizer 2D Waveform */}
           {showDirectDragOverlays && visualizer && isVisualizerVisible && (
             <div
               style={{
@@ -688,12 +785,15 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
                 width: '240px',
                 height: '52px',
                 transform: 'translate(-50%, -50%)',
+                touchAction: 'none',
               }}
-              onMouseDown={(e) => {
+              onPointerDown={(e) => {
                 e.stopPropagation();
                 setActiveDragElement('visualizer');
               }}
-              className={`absolute border-2 border-dashed rounded-2xl transition-all cursor-grab active:cursor-grabbing z-20 group pointer-events-auto select-none ${
+              className={`absolute border-2 border-dashed rounded-2xl transition-all cursor-grab active:cursor-grabbing group pointer-events-auto select-none ${
+                activeDragElement === 'visualizer' || activeTab === 'visualizer2d' ? 'z-30' : 'z-20'
+              } ${
                 activeDragElement === 'visualizer'
                   ? 'border-purple-400 bg-purple-950/35 shadow-lg shadow-purple-500/40 ring-2 ring-purple-400/50'
                   : 'border-purple-500/60 hover:border-purple-400 bg-purple-950/15 hover:bg-purple-950/25'
@@ -705,8 +805,44 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
                 </div>
               </div>
               <div className="absolute -top-7 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-neutral-900/95 border border-purple-500/60 text-[10px] text-purple-200 whitespace-nowrap shadow pointer-events-none flex items-center gap-1 font-mono">
-                <span>{language === 'vi' ? 'Sóng Âm (Visualizer)' : 'Visualizer'}</span>
+                <span>{language === 'vi' ? 'Sóng Âm 2D' : 'Visualizer 2D'}</span>
                 <span className="text-purple-400">X:{Math.round(visualizer.positionX !== undefined ? visualizer.positionX : 50)}% Y:{Math.round(visualizer.positionY !== undefined ? visualizer.positionY : 72)}%</span>
+              </div>
+            </div>
+          )}
+
+          {/* 4.5 Direct Drag Handle for Visualizer 3D (Three.js) */}
+          {showDirectDragOverlays && visualizer3D && isVisualizer3DVisible && onUpdateVisualizer3D && (
+            <div
+              style={{
+                left: `${visualizer3D.positionX !== undefined ? visualizer3D.positionX : 50}%`,
+                top: `${visualizer3D.positionY !== undefined ? visualizer3D.positionY : 50}%`,
+                width: '190px',
+                height: '115px',
+                transform: 'translate(-50%, -50%)',
+                touchAction: 'none',
+              }}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                setActiveDragElement('visualizer3d');
+              }}
+              className={`absolute border-2 border-dashed rounded-2xl transition-all cursor-grab active:cursor-grabbing group pointer-events-auto select-none ${
+                activeDragElement === 'visualizer3d' || activeTab === 'visualizer3d' ? 'z-30' : 'z-20'
+              } ${
+                activeDragElement === 'visualizer3d'
+                  ? 'border-indigo-400 bg-indigo-950/35 shadow-lg shadow-indigo-500/40 ring-2 ring-indigo-400/50'
+                  : 'border-indigo-400/65 hover:border-indigo-300 bg-indigo-950/15 hover:bg-indigo-950/25'
+              }`}
+            >
+              <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity rounded-2xl bg-indigo-950/40 backdrop-blur-[1px]">
+                <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow">
+                  <Move className="w-3.5 h-3.5" />
+                </div>
+              </div>
+              <div className="absolute -top-7 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-neutral-900/95 border border-indigo-400/65 text-[10px] text-indigo-200 whitespace-nowrap shadow pointer-events-none flex items-center gap-1 font-mono">
+                <Box className="w-3 h-3 text-indigo-400" />
+                <span>{language === 'vi' ? 'Sóng Âm 3D' : 'Visualizer 3D'}</span>
+                <span className="text-indigo-300">X:{Math.round(visualizer3D.positionX !== undefined ? visualizer3D.positionX : 50)}% Y:{Math.round(visualizer3D.positionY !== undefined ? visualizer3D.positionY : 50)}%</span>
               </div>
             </div>
           )}

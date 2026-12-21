@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <defs>
+    <linearGradient id="al2-grad" x1="20%" y1="90%" x2="80%" y2="10%">
+      <stop offset="0%" stop-color="#c2410c"/>
+      <stop offset="32%" stop-color="#ea580c"/>
+      <stop offset="68%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#fde047"/>
+    </linearGradient>
+  </defs>
+  <!-- Warm Amber-Gold Birch / Elm Leaf -->
+  <path d="M60 10
+           C76 22, 92 44, 88 68
+           C85 82, 72 90, 62 90
+           C59 90, 56 90, 58 90
+           C48 90, 35 82, 32 68
+           C28 44, 44 22, 60 10 Z"
+        fill="url(#al2-grad)" stroke="#b45309" stroke-width="1.2"/>
+  <!-- Stem & branching veins -->
+  <g stroke="#7c2d12" stroke-opacity="0.58" stroke-width="1.4" stroke-linecap="round" fill="none">
+    <path d="M60 108 C59 96, 60 88, 60 18"/>
+    <path d="M60 74 Q74 68 82 58"/>
+    <path d="M60 74 Q46 68 38 58"/>
+    <path d="M60 56 Q73 49 80 39"/>
+    <path d="M60 56 Q47 49 40 39"/>
+    <path d="M60 39 Q69 34 74 26"/>
+    <path d="M60 39 Q51 34 46 26"/>
+  </g>
+</svg>

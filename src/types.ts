@@ -28,7 +28,8 @@ export type VisualizerType =
   | '3d-fluid-shape'         // 3D Transparent Fluid Morphing Shape Pulsing to Music Rhythm
   | '3d-bezier-mesh'         // 3D Bezier Polygon Line Network (Plexus/Constellation Web)
   | '3d-raycaster'           // 3D Ray Caster Field with Line and Head Dots (Stanford Bunny / Mesh Normal Rays)
-  | '3d-spiral-galaxy';      // 3D Particle Spiral Galaxy with Glowing Core, Nebula Arms & Audio Star Pulses
+  | '3d-spiral-galaxy'       // 3D Particle Spiral Galaxy with Glowing Core, Nebula Arms & Audio Star Pulses
+  | '3d-exploded-speaker';   // 3D Exploded Multi-Part Speaker (Three.js + SVG) Pulsing to Beat
 
 export interface ThreeDVisualizerSettings {
   [key: string]: any;
@@ -162,6 +163,20 @@ export interface ThreeDVisualizerSettings {
   galaxyCoreColor?: string;     // '#fff7ed' / warm golden core
   galaxyAudioDisplace?: number; // 0.2 to 3.0 (default 1.4)
   galaxySwirlSpeed?: number;    // 0.2 to 3.0 (default 1.0)
+
+  // 9. 3D Exploded Speaker (Three.js + SVG Multi-Part Subwoofer)
+  speakerScale?: number;            // 0.3 to 2.5 (default 1.0)
+  speakerExplodeDistance?: number;  // 0.0 to 3.0 (default 1.15 - khoảng cách tách rời các lớp loa)
+  speakerExplodeBeatReact?: boolean;// default true (nhún tách rời thêm theo nhịp Bass)
+  speakerFlipX?: boolean;           // default false (Lật ngang đối tượng)
+  speakerFlipY?: boolean;           // default false (Lật dọc đối tượng)
+  speakerFlipZ?: boolean;           // default false (Lật hướng trước/sau loa)
+  speakerVibration?: number;        // 0.2 to 3.0 (default 1.35 - cường độ rung màng loa theo nhịp)
+  speakerColorMode?: 'studio-gold' | 'auto-cycle' | 'beat-shift' | 'theme-sync' | 'cyber-rainbow';
+  speakerColorSpeed?: number;       // 0.2 to 3.0 (default 1.0 - tốc độ chuyển đổi màu sắc)
+  speakerConeColor?: string;        // default '#d99b38' (màu màng loa kim loại)
+  speakerShowWaveRings?: boolean;   // default true (hiển thị vòng sóng âm SVG & hào quang)
+  speakerTiltPreset?: 'diagonal-hero' | 'front-face' | 'side-left' | 'side-right';
 }
 
 export type VisualizerColorMode = 'solid' | 'gradient2' | 'gradient3' | 'rainbow' | 'neon-glow';
@@ -420,7 +435,9 @@ export type SlideTransitionType =
   | 'slide-right'
   | 'zoom-in'
   | 'zoom-out'
-  | 'fade-in-out';
+  | 'fade-in-out'
+  | 'ink-bleed'
+  | 'broad-brush';
 
 export type KenBurnsDirection = 
   | 'auto' 
@@ -517,7 +534,19 @@ export type ParticleType =
   | 'dust'             // Bụi Lofi trôi (Lofi Ambient Dust)
   | 'stars'            // Sao lấp lánh (Twinkling Stars)
   | 'fire-embers'      // Những hạt lửa bay (Fire Embers & Sparks)
-  | 'butterflies';     // Đàn bướm bay dập dờn phát sáng (Butterflies)
+  | 'butterflies'      // Đàn bướm bay dập dờn phát sáng (Butterflies)
+  | 'feather'          // Lông vũ bay nhẹ nhàng (Feather FX - SVG)
+  | 'peach-blossom'    // Hoa đào rơi mùa xuân (Peach Blossoms - SVG)
+  | 'autumn-leaf';     // Lá vàng rơi mùa thu (Autumn Leaves - SVG)
+
+export type FeatherDirection =
+  | 'fall-down'
+  | 'float-up'
+  | 'left-to-right'
+  | 'right-to-left'
+  | 'diagonal-br'
+  | 'diagonal-bl'
+  | 'random';
 
 export type ParticleShape = 'circle' | 'square' | 'star' | 'heart' | 'diamond' | 'ring' | 'silk-fluff';
 export type ParticleColorMode = 'custom' | 'rainbow' | 'fire' | 'neon-pulse' | 'audio-reactive';
@@ -541,6 +570,8 @@ export interface ParticleLayer {
   sizePx?: number;        // Kích thước hạt tính bằng pixel (từ 1px đến 36px)
   randomSize?: boolean;
   opacity?: number;       // 0.1 to 1.0
+  bloomEnabled?: boolean; // Hào Quang Phát Sáng Blooming (on/off) cho toàn bộ effects trong Layer
+  bloomIntensity?: number; // Cường độ hào quang Blooming (0.3 đến 2.2, mặc định 1.0)
 
   // 1. Mưa (Rain)
   rainGlow?: boolean;
@@ -612,6 +643,26 @@ export interface ParticleLayer {
   butterflyWingSpeed?: number;         // Tần số vỗ cánh (0.5 đến 3.0, mặc định 1.2)
   butterflyColorVariant?: 'monarch' | 'neon-glow' | 'emerald' | 'golden' | 'rainbow' | 'custom';
   butterflyTrail?: boolean;            // Vệt bụi lấp lánh sau cánh bướm
+
+  // 10. Lông Vũ Bay (Feather FX - SVG)
+  featherSize?: number;                // Kích thước lông vũ (14px đến 72px, mặc định 36px)
+  featherRandomSize?: boolean;         // Kích thước ngẫu nhiên (mặc định true)
+  featherDirection?: FeatherDirection; // Hướng bay lông vũ
+  featherSway?: number;                // Độ đung đưa bồng bềnh (0 đến 100%, mặc định 55%)
+
+  // 11. Hoa Đào Rơi (Peach Blossoms - SVG)
+  peachSize?: number;                  // Kích thước hoa đào (14px đến 64px, mặc định 28px)
+  peachRandomSize?: boolean;           // Kích thước hoa đào ngẫu nhiên (mặc định true)
+  peachWindAngle?: number;             // Góc hướng gió (-60° đến +60°, mặc định 18°)
+  peachRandomWind?: boolean;           // Hướng gió ngẫu nhiên biến thiên tự nhiên
+  peachWindSpeed?: number;             // Tốc độ gió (0.2 đến 3.0, mặc định 1.0)
+
+  // 12. Lá Vàng Rơi (Autumn Leaves - SVG)
+  leafSize?: number;                   // Kích thước lá vàng (16px đến 68px, mặc định 34px)
+  leafRandomSize?: boolean;            // Kích thước lá vàng ngẫu nhiên (mặc định true)
+  leafWindAngle?: number;              // Góc hướng gió (-60° đến +60°, mặc định 22°)
+  leafRandomWind?: boolean;            // Hướng gió ngẫu nhiên biến thiên tự nhiên
+  leafWindSpeed?: number;              // Tốc độ gió (0.2 đến 3.0, mặc định 1.0)
 }
 
 export interface ParticleConfig {
@@ -628,6 +679,8 @@ export interface ParticleConfig {
   sizePx?: number;        // Kích thước hạt tính bằng pixel (từ 1px đến 36px)
   randomSize?: boolean;   // Kích thước hạt ngẫu nhiên: từ 1px đến kích thước hạt hiện hành
   opacity?: number;       // Độ mờ / trong suốt của hạt particles (0.1 đến 1.0, mặc định 0.85)
+  bloomEnabled?: boolean; // Hào Quang Phát Sáng Blooming (on/off)
+  bloomIntensity?: number; // Cường độ hào quang Blooming (0.3 đến 2.2)
 
   // Global Audio-Reactive Settings for ALL layers
   reactiveToBeat: boolean;     // Tăng tốc theo nhịp (Accelerate on Beats) áp dụng cho toàn bộ các layer
@@ -643,6 +696,22 @@ export interface ParticleConfig {
   butterflyWingSpeed?: number;
   butterflyColorVariant?: 'monarch' | 'neon-glow' | 'emerald' | 'golden' | 'rainbow' | 'custom';
   butterflyTrail?: boolean;
+
+  // Specific Settings for Feather FX / Peach Blossoms / Autumn Leaves (fallback):
+  featherSize?: number;
+  featherRandomSize?: boolean;
+  featherDirection?: FeatherDirection;
+  featherSway?: number;
+  peachSize?: number;
+  peachRandomSize?: boolean;
+  peachWindAngle?: number;
+  peachRandomWind?: boolean;
+  peachWindSpeed?: number;
+  leafSize?: number;
+  leafRandomSize?: boolean;
+  leafWindAngle?: number;
+  leafRandomWind?: boolean;
+  leafWindSpeed?: number;
 
   // Specific Settings:
   // 1. Mưa (Rain)
@@ -883,13 +952,19 @@ export interface TrackMetadata {
   badgeBeatGlow?: boolean;    // Tỏa hào quang rực rỡ bùng nổ theo nhịp Bass
   layerOrder?: TrackLayerOrder; // Thứ tự lớp hiển thị (Phía sau sóng âm, phía trước sóng âm, phía sau tất cả, trên cùng)
   showTrackCard: boolean;
+  showCoverArt?: boolean;          // Bật/tắt độc lập nhóm Ảnh Bìa Album (Cover Art)
+  showTrackDetails?: boolean;      // Bật/tắt độc lập nhóm Track Details & Titles
   showTitle: boolean;
   showArtist: boolean;
-  showSubtitle?: boolean;     // Bật/tắt hiển thị Phụ đề (Subtitle)
+  showSubtitle?: boolean;          // Bật/tắt hiển thị Phụ đề (Subtitle)
   cardStyle: CardStyle;
-  positionX: number; // 0 to 100% (default 50)
-  positionY: number; // 0 to 100% (default 30)
-  scale: number;     // 0.4 to 2.5 (default 1.0)
+  positionX: number;               // 0 to 100% (Cover Art / Badge X, default 50)
+  positionY: number;               // 0 to 100% (Cover Art / Badge Y, default 26)
+  detailsSeparatePosition?: boolean; // Tách vị trí độc lập giữa Track Details & Cover Art (default true)
+  detailsPositionX?: number;       // 0 to 100% (Track Details & Titles X, default 50)
+  detailsPositionY?: number;       // 0 to 100% (Track Details & Titles Y, default 44)
+  detailsScale?: number;           // 0.5 to 2.2 (Scale riêng cho Track Details & Titles)
+  scale: number;                   // 0.4 to 2.5 (default 1.0)
   fontFamily: string; // Base / default font family
   
   // Custom font names for each of the 3 elements
@@ -1103,6 +1178,7 @@ export interface PresetTheme {
   thumbnail: string;
   aspectRatio: AspectRatio;
   visualizer: VisualizerConfig;
+  visualizer3D?: VisualizerConfig;
   lyrics: LyricsConfig;
   background: BackgroundConfig;
   particles: ParticleConfig;
@@ -1133,7 +1209,9 @@ export type SceneTransitionType =
   | 'slide-up'
   | 'slide-down'
   | 'zoom-in'
-  | 'zoom-out';
+  | 'zoom-out'
+  | 'ink-bleed'
+  | 'broad-brush';
 
 export interface SlideImageItem {
   id: string;

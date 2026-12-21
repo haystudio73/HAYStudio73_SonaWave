@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <defs>
+    <linearGradient id="f2-vane" x1="10%" y1="15%" x2="90%" y2="85%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.98"/>
+      <stop offset="55%" stop-color="#f8fafc" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#cbd5e1" stop-opacity="0.72"/>
+    </linearGradient>
+  </defs>
+  <!-- Graceful S-curved slender plume feather -->
+  <path d="M26 12
+           C43 10, 58 20, 67 34
+           L60 39 L72 42
+           C78 52, 81 64, 79 76
+           L72 74 L77 83
+           C75 90, 70 95, 64 97
+           C61 84, 54 62, 26 12 Z"
+        fill="url(#f2-vane)"/>
+  <path d="M26 12
+           C18 25, 18 42, 24 55
+           L32 51 L28 63
+           C34 76, 44 88, 56 95
+           L60 88 L64 97
+           C56 80, 44 50, 26 12 Z"
+        fill="url(#f2-vane)" fill-opacity="0.88"/>
+  <g stroke="#ffffff" stroke-opacity="0.45" stroke-width="0.95" stroke-linecap="round">
+    <line x1="36" y1="28" x2="55" y2="23"/>
+    <line x1="44" y1="43" x2="66" y2="39"/>
+    <line x1="52" y1="58" x2="75" y2="56"/>
+    <line x1="58" y1="73" x2="77" y2="73"/>
+    <line x1="35" y1="32" x2="22" y2="44"/>
+    <line x1="43" y1="48" x2="30" y2="61"/>
+    <line x1="50" y1="64" x2="39" y2="78"/>
+    <line x1="57" y1="79" x2="50" y2="91"/>
+  </g>
+  <path d="M25 11 C40 38, 57 70, 72 110"
+        stroke="#f1f5f9" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+  <path d="M26 13 C41 39, 55 68, 66 96"
+        stroke="#ffffff" stroke-opacity="0.9" stroke-width="0.85" fill="none" stroke-linecap="round"/>
+</svg>

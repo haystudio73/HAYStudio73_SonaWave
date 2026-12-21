@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <defs>
+    <radialGradient id="pb2-petal" cx="50%" cy="85%" r="82%">
+      <stop offset="0%" stop-color="#e11d48"/>
+      <stop offset="32%" stop-color="#fb7185"/>
+      <stop offset="76%" stop-color="#fecdd3"/>
+      <stop offset="100%" stop-color="#fff5f7"/>
+    </radialGradient>
+  </defs>
+  <g transform="translate(60,60) rotate(22)">
+    <g transform="rotate(0)">
+      <path d="M0 -5 C-14 -14, -20 -35, -7 -47 C-2 -50, -1 -44, 0 -42 C1 -44, 2 -50, 7 -47 C20 -35, 14 -14, 0 -5 Z"
+            fill="url(#pb2-petal)"/>
+    </g>
+    <g transform="rotate(72)">
+      <path d="M0 -5 C-14 -14, -20 -35, -7 -47 C-2 -50, -1 -44, 0 -42 C1 -44, 2 -50, 7 -47 C20 -35, 14 -14, 0 -5 Z"
+            fill="url(#pb2-petal)"/>
+    </g>
+    <g transform="rotate(144)">
+      <path d="M0 -5 C-14 -14, -20 -35, -7 -47 C-2 -50, -1 -44, 0 -42 C1 -44, 2 -50, 7 -47 C20 -35, 14 -14, 0 -5 Z"
+            fill="url(#pb2-petal)"/>
+    </g>
+    <g transform="rotate(216)">
+      <path d="M0 -5 C-14 -14, -20 -35, -7 -47 C-2 -50, -1 -44, 0 -42 C1 -44, 2 -50, 7 -47 C20 -35, 14 -14, 0 -5 Z"
+            fill="url(#pb2-petal)"/>
+    </g>
+    <g transform="rotate(288)">
+      <path d="M0 -5 C-14 -14, -20 -35, -7 -47 C-2 -50, -1 -44, 0 -42 C1 -44, 2 -50, 7 -47 C20 -35, 14 -14, 0 -5 Z"
+            fill="url(#pb2-petal)"/>
+    </g>
+    <g stroke="#ffe4e6" stroke-width="1.1" stroke-linecap="round">
+      <line x1="0" y1="0" x2="0" y2="-14"/>
+      <line x1="0" y1="0" x2="12" y2="-7"/>
+      <line x1="0" y1="0" x2="11" y2="9"/>
+      <line x1="0" y1="0" x2="-4" y2="14"/>
+      <line x1="0" y1="0" x2="-13" y2="4"/>
+      <line x1="0" y1="0" x2="-10" y2="-11"/>
+    </g>
+    <g fill="#fde047">
+      <circle cx="0" cy="-15" r="2.1"/>
+      <circle cx="13" cy="-8" r="2.0"/>
+      <circle cx="12" cy="10" r="2.0"/>
+      <circle cx="-4" cy="15" r="2.0"/>
+      <circle cx="-14" cy="4" r="2.0"/>
+      <circle cx="-11" cy="-12" r="2.0"/>
+    </g>
+    <circle cx="0" cy="0" r="6.5" fill="#be123c"/>
+    <circle cx="0" cy="0" r="3" fill="#fef08a"/>
+  </g>
+</svg>

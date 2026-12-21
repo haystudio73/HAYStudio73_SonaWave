@@ -2487,7 +2487,7 @@ export const LyricsTab: React.FC<LyricsTabProps> = ({
             <input
               type="range"
               min={16}
-              max={44}
+              max={80}
               value={config.fontSize}
               onChange={(e) => update({ fontSize: parseInt(e.target.value) })}
               className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-purple-500"

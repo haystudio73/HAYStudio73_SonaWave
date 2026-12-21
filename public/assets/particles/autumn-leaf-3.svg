@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <defs>
+    <linearGradient id="al3-grad" x1="50%" y1="95%" x2="50%" y2="10%">
+      <stop offset="0%" stop-color="#ca8a04"/>
+      <stop offset="45%" stop-color="#eab308"/>
+      <stop offset="82%" stop-color="#fde047"/>
+      <stop offset="100%" stop-color="#fef9c3"/>
+    </linearGradient>
+  </defs>
+  <!-- Golden Ginkgo Fan Leaf (Lá Ngân Hạnh Vàng) -->
+  <path d="M60 88
+           C40 82, 18 66, 16 42
+           C16 24, 34 18, 48 25
+           C53 28, 57 34, 60 40
+           C63 34, 67 28, 72 25
+           C86 18, 104 24, 104 42
+           C102 66, 80 82, 60 88 Z"
+        fill="url(#al3-grad)" stroke="#ca8a04" stroke-width="1.2"/>
+  <path d="M60 86 C60 95, 58 103, 55 111" stroke="#a16207" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <g stroke="#a16207" stroke-opacity="0.45" stroke-width="1.1" stroke-linecap="round" fill="none">
+    <path d="M60 84 Q42 62 28 34"/>
+    <path d="M60 84 Q48 58 42 28"/>
+    <path d="M60 84 Q55 58 55 38"/>
+    <path d="M60 84 Q65 58 65 38"/>
+    <path d="M60 84 Q72 58 78 28"/>
+    <path d="M60 84 Q78 62 92 34"/>
+  </g>
+</svg>

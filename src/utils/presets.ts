@@ -618,6 +618,18 @@ export const DEFAULT_VISUALIZER: VisualizerConfig = {
     haloRingCount: 4,
     haloSpinSpeed: 1.2,
     haloSparkTrails: true,
+    speakerScale: 1.0,
+    speakerExplodeDistance: 1.15,
+    speakerExplodeBeatReact: true,
+    speakerFlipX: false,
+    speakerFlipY: false,
+    speakerFlipZ: false,
+    speakerVibration: 1.35,
+    speakerColorMode: 'studio-gold',
+    speakerColorSpeed: 1.0,
+    speakerConeColor: '#d99b38',
+    speakerShowWaveRings: true,
+    speakerTiltPreset: 'diagonal-hero',
   },
 };
 
@@ -635,6 +647,76 @@ export const DEFAULT_LOW_HARDWARE_VISUALIZER: VisualizerConfig = {
   verticalReflection: false, // Disables reflection canvas pass
   chromaticAberration: false, // Disables chromatic aberration pass
 };
+
+export const DEFAULT_VISUALIZER_3D: VisualizerConfig = {
+  ...DEFAULT_VISUALIZER,
+  visible: false, // Off by default; can be toggled ON simultaneously with Visualizer 2D
+  type: '3d-cube-matrix',
+  positionX: 50,
+  positionY: 50,
+  scale: 1.0,
+  bloomEffect: false,
+  threeDSettings: {
+    ...(DEFAULT_VISUALIZER.threeDSettings || {}),
+    bloomEnabled: false, // Always OFF by default
+  },
+};
+
+/**
+ * Normalize legacy single-visualizer state or dual 2D + 3D visualizers cleanly.
+ * Guarantees 2D visualizer always holds a 2D type, 3D visualizer always holds a 3D type,
+ * and 3D Bloom defaults to OFF unless explicitly enabled.
+ */
+export function normalizeSplitVisualizers(
+  rawVis?: VisualizerConfig,
+  rawVis3D?: VisualizerConfig
+): { visualizer2D: VisualizerConfig; visualizer3D: VisualizerConfig } {
+  const safe3DSettings = (src?: VisualizerConfig) => ({
+    ...(DEFAULT_VISUALIZER_3D.threeDSettings || {}),
+    ...(src?.threeDSettings || {}),
+    bloomEnabled: src?.threeDSettings?.bloomEnabled === true,
+  });
+
+  // Legacy preset/project stored a 3D visualizer inside `visualizer` without `visualizer3D`
+  if (rawVis && rawVis.type?.startsWith('3d-') && !rawVis3D) {
+    return {
+      visualizer2D: {
+        ...DEFAULT_VISUALIZER,
+        visible: false,
+      },
+      visualizer3D: {
+        ...DEFAULT_VISUALIZER_3D,
+        ...rawVis,
+        visible: rawVis.visible !== false,
+        positionX: rawVis.positionX !== undefined ? rawVis.positionX : 50,
+        positionY: rawVis.positionY !== undefined ? rawVis.positionY : 50,
+        threeDSettings: safe3DSettings(rawVis),
+      },
+    };
+  }
+
+  const vis2D: VisualizerConfig = rawVis
+    ? {
+        ...DEFAULT_VISUALIZER,
+        ...rawVis,
+        type: rawVis.type && !rawVis.type.startsWith('3d-') ? rawVis.type : DEFAULT_VISUALIZER.type,
+        threeDSettings: safe3DSettings(rawVis),
+      }
+    : { ...DEFAULT_VISUALIZER };
+
+  const vis3D: VisualizerConfig = rawVis3D
+    ? {
+        ...DEFAULT_VISUALIZER_3D,
+        ...rawVis3D,
+        type: rawVis3D.type && rawVis3D.type.startsWith('3d-') ? rawVis3D.type : DEFAULT_VISUALIZER_3D.type,
+        positionX: rawVis3D.positionX !== undefined ? rawVis3D.positionX : 50,
+        positionY: rawVis3D.positionY !== undefined ? rawVis3D.positionY : 50,
+        threeDSettings: safe3DSettings(rawVis3D),
+      }
+    : { ...DEFAULT_VISUALIZER_3D };
+
+  return { visualizer2D: vis2D, visualizer3D: vis3D };
+}
 
 export const DEFAULT_LYRICS: LyricsConfig = {
   enabled: true,
@@ -949,6 +1031,26 @@ export const DEFAULT_PARTICLE_LAYER: ParticleLayer = {
   butterflyWingSpeed: 1.2,
   butterflyColorVariant: 'neon-glow',
   butterflyTrail: true,
+  // Universal Layer Blooming defaults
+  bloomEnabled: false,
+  bloomIntensity: 1.0,
+  // Feather FX defaults
+  featherSize: 36,
+  featherRandomSize: true,
+  featherDirection: 'fall-down',
+  featherSway: 55,
+  // Peach Blossom defaults
+  peachSize: 28,
+  peachRandomSize: true,
+  peachWindAngle: 18,
+  peachRandomWind: false,
+  peachWindSpeed: 1.0,
+  // Autumn Leaf defaults
+  leafSize: 34,
+  leafRandomSize: true,
+  leafWindAngle: 22,
+  leafRandomWind: false,
+  leafWindSpeed: 1.0,
 };
 
 export function createDefaultParticleLayer(type: ParticleType, layerIndex = 1): ParticleLayer {
@@ -1087,6 +1189,53 @@ export function createDefaultParticleLayer(type: ParticleType, layerIndex = 1): 
         butterflyTrail: true,
         glowIntensity: 12,
       };
+    case 'feather':
+      return {
+        ...base,
+        name: `Lớp ${layerIndex}: Lông Vũ Bay (Feather FX)`,
+        count: 24,
+        speed: 0.75,
+        color: '#ffffff',
+        secondaryColor: '#e2e8f0',
+        opacity: 0.85,
+        randomSize: true,
+        featherSize: 38,
+        featherRandomSize: true,
+        featherDirection: 'fall-down',
+        featherSway: 58,
+      };
+    case 'peach-blossom':
+      return {
+        ...base,
+        name: `Lớp ${layerIndex}: Hoa Đào Rơi`,
+        count: 34,
+        speed: 0.85,
+        color: '#f9a8d4',
+        secondaryColor: '#f43f5e',
+        opacity: 0.92,
+        randomSize: true,
+        peachSize: 30,
+        peachRandomSize: true,
+        peachWindAngle: 18,
+        peachRandomWind: false,
+        peachWindSpeed: 1.0,
+      };
+    case 'autumn-leaf':
+      return {
+        ...base,
+        name: `Lớp ${layerIndex}: Lá Vàng Rơi`,
+        count: 30,
+        speed: 0.9,
+        color: '#f59e0b',
+        secondaryColor: '#fde047',
+        opacity: 0.95,
+        randomSize: true,
+        leafSize: 36,
+        leafRandomSize: true,
+        leafWindAngle: 22,
+        leafRandomWind: false,
+        leafWindSpeed: 1.0,
+      };
     default:
       return {
         ...base,
@@ -1159,6 +1308,26 @@ export const DEFAULT_PARTICLES: ParticleConfig = {
   butterflyWingSpeed: 1.2,
   butterflyColorVariant: 'neon-glow',
   butterflyTrail: true,
+  // Universal Layer Blooming defaults
+  bloomEnabled: false,
+  bloomIntensity: 1.0,
+  // Feather FX defaults
+  featherSize: 36,
+  featherRandomSize: true,
+  featherDirection: 'fall-down',
+  featherSway: 55,
+  // Peach Blossom defaults
+  peachSize: 28,
+  peachRandomSize: true,
+  peachWindAngle: 18,
+  peachRandomWind: false,
+  peachWindSpeed: 1.0,
+  // Autumn Leaf defaults
+  leafSize: 34,
+  leafRandomSize: true,
+  leafWindAngle: 22,
+  leafRandomWind: false,
+  leafWindSpeed: 1.0,
 };
 
 export const DEFAULT_LOW_HARDWARE_PARTICLES: ParticleConfig = {
@@ -1682,12 +1851,18 @@ export const DEFAULT_TRACK: TrackMetadata = {
   album: 'Midnight Echoes',
   coverUrl: 'https://images.pexels.com/photos/1435895/pexels-photo-1435895.jpeg?auto=compress&cs=tinysrgb&w=400',
   showTrackCard: true,
+  showCoverArt: true,
+  showTrackDetails: true,
   showTitle: true,
   showArtist: true,
   showSubtitle: true,
   cardStyle: 'rotating-badge',
   positionX: 50,
   positionY: 26,
+  detailsSeparatePosition: true,
+  detailsPositionX: 50,
+  detailsPositionY: 44,
+  detailsScale: 1.0,
   scale: 1.0,
   fontFamily: 'Be Vietnam Pro',
   titleFontSize: 24,
@@ -2092,6 +2267,7 @@ export function getUserPresets(): PresetTheme[] {
       ...p,
       track: p.track ? { ...DEFAULT_TRACK, ...p.track } : DEFAULT_TRACK,
       visualizer: p.visualizer ? { ...DEFAULT_VISUALIZER, ...p.visualizer } : DEFAULT_VISUALIZER,
+      visualizer3D: p.visualizer3D ? { ...DEFAULT_VISUALIZER_3D, ...p.visualizer3D } : undefined,
       lyrics: p.lyrics ? { ...DEFAULT_LYRICS, ...p.lyrics } : DEFAULT_LYRICS,
       background: p.background ? { ...DEFAULT_BACKGROUND, ...p.background } : DEFAULT_BACKGROUND,
       particles: p.particles ? { ...DEFAULT_PARTICLES, ...p.particles } : DEFAULT_PARTICLES,
@@ -2222,6 +2398,7 @@ export function importUserPresets(data: any): { count: number; presets: PresetTh
       category: p.category || 'custom',
       track: p.track ? { ...DEFAULT_TRACK, ...p.track } : DEFAULT_TRACK,
       visualizer: p.visualizer ? { ...DEFAULT_VISUALIZER, ...p.visualizer } : DEFAULT_VISUALIZER,
+      visualizer3D: p.visualizer3D ? { ...DEFAULT_VISUALIZER_3D, ...p.visualizer3D } : undefined,
       lyrics: p.lyrics ? { ...DEFAULT_LYRICS, ...p.lyrics } : DEFAULT_LYRICS,
       background: p.background ? { ...DEFAULT_BACKGROUND, ...p.background } : DEFAULT_BACKGROUND,
       particles: p.particles ? { ...DEFAULT_PARTICLES, ...p.particles } : DEFAULT_PARTICLES,
