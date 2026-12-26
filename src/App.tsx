@@ -2577,6 +2577,14 @@ export function App() {
                 isDetectingBpm={isDetectingBpm}
                 onReDetectBpm={handleReDetectBpm}
                 language={language}
+                layerOrder2D3D={visualizer.layerOrder2D3D || visualizer3D.layerOrder2D3D || '2d-above-3d'}
+                isOtherVisualizerVisible={visualizer3D.visible !== false}
+                onSwapLayerOrder2D3D={() => {
+                  const currentOrder = visualizer.layerOrder2D3D || visualizer3D.layerOrder2D3D || '2d-above-3d';
+                  const nextOrder = currentOrder === '2d-above-3d' ? '3d-above-2d' : '2d-above-3d';
+                  setVisualizer((prev) => ({ ...prev, layerOrder2D3D: nextOrder }));
+                  setVisualizer3D((prev) => ({ ...prev, layerOrder2D3D: nextOrder }));
+                }}
               />
             )}
 
@@ -2590,6 +2598,14 @@ export function App() {
                 isDetectingBpm={isDetectingBpm}
                 onReDetectBpm={handleReDetectBpm}
                 language={language}
+                layerOrder2D3D={visualizer.layerOrder2D3D || visualizer3D.layerOrder2D3D || '2d-above-3d'}
+                isOtherVisualizerVisible={visualizer.visible !== false}
+                onSwapLayerOrder2D3D={() => {
+                  const currentOrder = visualizer.layerOrder2D3D || visualizer3D.layerOrder2D3D || '2d-above-3d';
+                  const nextOrder = currentOrder === '2d-above-3d' ? '3d-above-2d' : '2d-above-3d';
+                  setVisualizer((prev) => ({ ...prev, layerOrder2D3D: nextOrder }));
+                  setVisualizer3D((prev) => ({ ...prev, layerOrder2D3D: nextOrder }));
+                }}
               />
             )}
 

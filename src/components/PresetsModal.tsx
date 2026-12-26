@@ -160,6 +160,7 @@ function getVisualizerLabel(type: VisualizerType, language: Language): string {
     'laser-beams': ['Tia Laser Sân Khấu', 'EDM Laser Beams'],
     'starburst-core': ['Lõi Siêu Tân Tinh', 'Starburst Nova Core'],
     'audio-equalizer-grid': ['Lưới EQ Đa Tầng', 'Equalizer Cascade Grid'],
+    'line-waves': ['Sóng Đường Đa Tầng (Line Waves)', 'Line Waves'],
     '3d-cube-matrix': ['3D Ma Trận Khối Lập Phương', '3D Cube Matrix'],
     '3d-sphere-waveform': ['3D Quả Cầu Tần Số', '3D Sphere Waveform'],
     '3d-wave-terrain': ['3D Địa Hình Sóng Cyber', '3D Wave Terrain'],
@@ -411,6 +412,7 @@ const PresetStagePreview: React.FC<{
     vis?.type === 'smooth-wave' ||
     vis?.type === 'spectrum-line' ||
     vis?.type === 'double-ribbon' ||
+    vis?.type === 'line-waves' ||
     vis?.type === 'minimal-pulse';
 
   const barHeights = [0.35, 0.58, 0.78, 0.96, 0.72, 0.88, 0.62, 1, 0.82, 0.66, 0.9, 0.52, 0.74, 0.44];

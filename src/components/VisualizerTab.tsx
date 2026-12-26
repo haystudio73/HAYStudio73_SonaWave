@@ -1,5 +1,5 @@
 import React from 'react';
-import { VisualizerConfig, VisualizerType, VisualizerColorMode, ThreeDVisualizerSettings } from '../types';
+import { VisualizerConfig, VisualizerType, VisualizerColorMode, ThreeDVisualizerSettings, LineWaveStyle, LineWaveColorSet, VisualizerLayerOrder2D3D } from '../types';
 import { COLOR_PALETTES } from '../utils/presets';
 import { Language, TRANSLATIONS } from '../utils/i18n';
 import { 
@@ -41,7 +41,8 @@ import {
   Rotate3d,
   Speaker,
   Palette,
-  Maximize2
+  Maximize2,
+  ArrowUpDown
 } from 'lucide-react';
 
 interface VisualizerTabProps {
@@ -52,6 +53,9 @@ interface VisualizerTabProps {
   isDetectingBpm?: boolean;
   onReDetectBpm?: () => void;
   language?: Language;
+  layerOrder2D3D?: VisualizerLayerOrder2D3D;
+  isOtherVisualizerVisible?: boolean;
+  onSwapLayerOrder2D3D?: () => void;
 }
 
 interface TypeOption {
@@ -159,6 +163,16 @@ const VISUALIZER_TYPES: TypeOption[] = [
   },
 
   // --- Classic 2D Visualizers ---
+  {
+    type: 'line-waves',
+    label: 'Line Waves',
+    labelVi: 'Sóng Đường Đa Tầng',
+    icon: Waves,
+    description: 'Nhiều dải sóng đường phát sáng (Lưới lụa, Sóng sin đan, Sợi Plasma) tùy chỉnh số đường, bộ màu, cỡ nét px & glow',
+    descriptionEn: 'Multi-strand glowing line waves (Silk Mesh, Harmonic Braid, Plasma Weave) with line count, color sets, px size & glow',
+    badge: 'Mới Hot',
+    badgeEn: 'New Hot',
+  },
   {
     type: 'spectrum-bars-simple',
     label: 'Simple Column Spectrum',
@@ -333,6 +347,9 @@ export const VisualizerTab: React.FC<VisualizerTabProps> = ({
   isDetectingBpm = false,
   onReDetectBpm,
   language = 'vi',
+  layerOrder2D3D = '2d-above-3d',
+  isOtherVisualizerVisible = false,
+  onSwapLayerOrder2D3D,
 }) => {
   const isVi = language === 'vi';
   const is3DMode = mode === '3d';
@@ -366,6 +383,7 @@ export const VisualizerTab: React.FC<VisualizerTabProps> = ({
       primaryColor: p.primary,
       secondaryColor: p.secondary,
       tertiaryColor: p.tertiary,
+      ...(config.type === 'line-waves' ? { lineWaveColorSet: 'custom' as LineWaveColorSet } : {}),
     });
   };
 
@@ -444,7 +462,55 @@ export const VisualizerTab: React.FC<VisualizerTabProps> = ({
         </div>
       </div>
 
-      
+      {/* 00B. Layer Stack Order Swap between Visualizer 2D and Visualizer 3D */}
+      {onSwapLayerOrder2D3D && (
+        <div className="p-3 rounded-2xl bg-neutral-900/80 border border-neutral-800/90 flex items-center justify-between gap-3 shadow-sm">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-neutral-800/90 border border-neutral-700/70 flex items-center justify-center text-neutral-300 shrink-0">
+              <Layers className="w-4 h-4 text-fuchsia-400" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold text-neutral-100 flex items-center gap-1.5 flex-wrap">
+                <span>{isVi ? 'Thứ Tự Lớp 2D / 3D' : '2D / 3D Layer Order'}</span>
+                {config.visible !== false && isOtherVisualizerVisible && (
+                  <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">
+                    {isVi ? '2D + 3D Đang Bật' : '2D + 3D Active'}
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5 mt-1 text-[10px] flex-wrap">
+                <span className="text-neutral-400">{isVi ? 'Trên:' : 'Top:'}</span>
+                <span className={`px-1.5 py-0.5 rounded-md font-bold border ${
+                  layerOrder2D3D === '2d-above-3d'
+                    ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                    : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
+                }`}>
+                  {layerOrder2D3D === '2d-above-3d' ? 'Visualizer 2D' : 'Visualizer 3D'}
+                </span>
+                <span className="text-neutral-500">▸</span>
+                <span className="text-neutral-400">{isVi ? 'Dưới:' : 'Below:'}</span>
+                <span className={`px-1.5 py-0.5 rounded-md font-semibold border ${
+                  layerOrder2D3D === '2d-above-3d'
+                    ? 'bg-indigo-500/10 text-indigo-300/80 border-indigo-500/25'
+                    : 'bg-rose-500/10 text-rose-300/80 border-rose-500/25'
+                }`}>
+                  {layerOrder2D3D === '2d-above-3d' ? 'Visualizer 3D' : 'Visualizer 2D'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onSwapLayerOrder2D3D}
+            title={isVi ? 'Hoán đổi thứ tự lớp trên/dưới giữa Visualizer 2D và 3D' : 'Swap top/bottom stacking order between 2D and 3D Visualizers'}
+            className="shrink-0 px-2.5 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 active:scale-95 text-neutral-100 border border-neutral-700 hover:border-fuchsia-500/50 transition-all cursor-pointer flex items-center gap-1.5 text-[11px] font-bold shadow-sm"
+          >
+            <ArrowUpDown className="w-3.5 h-3.5 text-fuchsia-400" />
+            <span>{isVi ? 'Hoán đổi' : 'Swap'}</span>
+          </button>
+        </div>
+      )}
 
       {config.visible !== false ? (
         <div className="space-y-6 animate-fade-in">
@@ -587,6 +653,20 @@ export const VisualizerTab: React.FC<VisualizerTabProps> = ({
                         bloomEnabled: config.threeDSettings?.bloomEnabled === true,
                       },
                     });
+                  } else if (t.type === 'line-waves' && config.type !== 'line-waves') {
+                    update({
+                      type: t.type,
+                      lineWaveStyle: config.lineWaveStyle || 'silk-mesh',
+                      lineWaveCount: config.lineWaveCount ?? 12,
+                      lineWaveColorSet: config.lineWaveColorSet || 'sunset-neon',
+                      lineWaveSizePx: config.lineWaveSizePx ?? 1.5,
+                      lineWaveGlowEnabled: config.lineWaveGlowEnabled ?? true,
+                      lineWaveGlowIntensity: config.lineWaveGlowIntensity ?? 22,
+                      lineWaveFrequency: config.lineWaveFrequency ?? 1.5,
+                      lineWaveSpread: config.lineWaveSpread ?? 1.0,
+                      lineWaveSpeed: config.lineWaveSpeed ?? 1.0,
+                      lineWaveEdgeTaper: config.lineWaveEdgeTaper ?? true,
+                    });
                   } else {
                     update({ type: t.type });
                   }
@@ -624,6 +704,582 @@ export const VisualizerTab: React.FC<VisualizerTabProps> = ({
           })}
         </div>
       </div>
+
+      {/* Dedicated 2D Line Waves Studio Customizer */}
+      {!is3DActive && config.type === 'line-waves' && (() => {
+        const activeWaveStyle: LineWaveStyle = config.lineWaveStyle || 'silk-mesh';
+        const activeColorSet: LineWaveColorSet = config.lineWaveColorSet || (
+          activeWaveStyle === 'silk-mesh' ? 'sunset-neon' :
+          activeWaveStyle === 'harmonic-braid' ? 'aurora-prism' :
+          activeWaveStyle === 'plasma-weave' ? 'cyber-plasma' :
+          activeWaveStyle === 'taut-string' ? 'pure-white' : 'aurora-prism'
+        );
+        const activeLineCount = config.lineWaveCount ?? (
+          activeWaveStyle === 'silk-mesh' ? 12 :
+          activeWaveStyle === 'harmonic-braid' ? 4 :
+          activeWaveStyle === 'plasma-weave' ? 10 :
+          activeWaveStyle === 'taut-string' ? 3 : 8
+        );
+        const activeLineSizePx = config.lineWaveSizePx ?? (
+          activeWaveStyle === 'silk-mesh' ? 1.5 :
+          activeWaveStyle === 'harmonic-braid' ? 2.5 : 2.0
+        );
+        const glowOn = config.lineWaveGlowEnabled !== false;
+        const glowIntensity = config.lineWaveGlowIntensity ?? 22;
+
+        const waveStyles: Array<{
+          id: LineWaveStyle;
+          nameVi: string;
+          nameEn: string;
+          descVi: string;
+          descEn: string;
+          defaultCount: number;
+          defaultColorSet: LineWaveColorSet;
+          defaultSizePx: number;
+          preview: React.ReactNode;
+        }> = [
+          {
+            id: 'silk-mesh',
+            nameVi: 'Lưới Lụa Đa Tầng',
+            nameEn: 'Silk Ribbon Mesh',
+            descVi: 'Nhiều lớp sóng lụa lồng nhau rực sáng',
+            descEn: 'Dense nested glowing silk wave ribbons',
+            defaultCount: 12,
+            defaultColorSet: 'sunset-neon',
+            defaultSizePx: 1.5,
+            preview: (
+              <svg viewBox="0 0 120 36" className="w-full h-9 rounded-lg bg-[#050514] border border-neutral-800/80">
+                <defs>
+                  <linearGradient id="lw-prev-silk" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.2" />
+                    <stop offset="28%" stopColor="#a855f7" />
+                    <stop offset="55%" stopColor="#f97316" />
+                    <stop offset="78%" stopColor="#ec4899" />
+                    <stop offset="100%" stopColor="#6366f1" stopOpacity="0.2" />
+                  </linearGradient>
+                </defs>
+                {[0, 1, 2, 3, 4].map((idx) => (
+                  <path
+                    key={idx}
+                    d={`M 4 18 Q ${24 + idx * 1.6} ${4 + idx * 2.5}, 42 18 T 78 ${16 + idx * 1.4} T 116 18`}
+                    fill="none"
+                    stroke="url(#lw-prev-silk)"
+                    strokeWidth={idx === 0 ? 1.5 : 0.9}
+                    opacity={idx === 0 ? 0.95 : 0.45 + idx * 0.1}
+                  />
+                ))}
+                {[0, 1, 2].map((idx) => (
+                  <path
+                    key={`b-${idx}`}
+                    d={`M 4 18 Q ${30 - idx * 1.5} ${32 - idx * 2.5}, 56 17 T 94 ${24 - idx * 2} T 116 18`}
+                    fill="none"
+                    stroke="url(#lw-prev-silk)"
+                    strokeWidth={1.1}
+                    opacity={0.55 + idx * 0.12}
+                  />
+                ))}
+              </svg>
+            ),
+          },
+          {
+            id: 'harmonic-braid',
+            nameVi: 'Sóng Sin Đan Mịn',
+            nameEn: 'Harmonic Sine Braids',
+            descVi: 'Các đường sóng sin mượt đều chuyển sắc',
+            descEn: 'Clean phase-shifted neon sine strands',
+            defaultCount: 4,
+            defaultColorSet: 'aurora-prism',
+            defaultSizePx: 2.5,
+            preview: (
+              <svg viewBox="0 0 120 36" className="w-full h-9 rounded-lg bg-[#090412] border border-neutral-800/80">
+                <defs>
+                  <linearGradient id="lw-prev-braid" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor="#e879f9" />
+                    <stop offset="35%" stopColor="#38bdf8" />
+                    <stop offset="68%" stopColor="#6366f1" />
+                    <stop offset="100%" stopColor="#fb923c" />
+                  </linearGradient>
+                </defs>
+                {[0, 5, 10].map((shift, idx) => (
+                  <path
+                    key={idx}
+                    d={`M 4 18 C ${16 + shift} 6, ${26 + shift} 30, ${38 + shift} 18 C ${50 + shift} 6, ${62 + shift} 30, ${74 + shift} 18 C ${86 + shift} 8, ${98 + shift} 28, 116 18`}
+                    fill="none"
+                    stroke="url(#lw-prev-braid)"
+                    strokeWidth={1.45}
+                    opacity={0.9 - idx * 0.15}
+                  />
+                ))}
+              </svg>
+            ),
+          },
+          {
+            id: 'plasma-weave',
+            nameVi: 'Sợi Plasma Giao Nhau',
+            nameEn: 'Plasma Laser Weave',
+            descVi: 'Tia sóng đan chéo kèm điểm lóe sáng',
+            descEn: 'Crisscrossing laser strands with hotspots',
+            defaultCount: 10,
+            defaultColorSet: 'cyber-plasma',
+            defaultSizePx: 2.0,
+            preview: (
+              <svg viewBox="0 0 120 36" className="w-full h-9 rounded-lg bg-[#04040a] border border-neutral-800/80">
+                <path d="M 2 22 C 26 4, 48 34, 72 14 C 90 2, 104 28, 118 16" fill="none" stroke="#22c55e" strokeWidth="1.2" opacity="0.8" />
+                <path d="M 2 14 C 24 32, 46 6, 70 24 C 90 34, 104 8, 118 20" fill="none" stroke="#38bdf8" strokeWidth="1.4" opacity="0.9" />
+                <path d="M 2 18 C 28 10, 52 28, 76 10 C 94 22, 106 12, 118 18" fill="none" stroke="#a855f7" strokeWidth="1.5" opacity="0.95" />
+                <path d="M 2 19 C 30 28, 56 8, 84 26 C 98 16, 108 20, 118 17" fill="none" stroke="#ec4899" strokeWidth="1.2" opacity="0.85" />
+                <circle cx="38" cy="18" r="2.6" fill="#ffffff" opacity="0.9" />
+                <circle cx="76" cy="17" r="2.8" fill="#ffffff" opacity="0.92" />
+              </svg>
+            ),
+          },
+          {
+            id: 'mirror-horizon',
+            nameVi: 'Sóng Đối Xứng Gương',
+            nameEn: 'Mirrored Horizon',
+            descVi: 'Sóng tỏa đối xứng trên dưới trục sáng',
+            descEn: 'Symmetric upper & lower glowing waves',
+            defaultCount: 8,
+            defaultColorSet: 'ocean-ice',
+            defaultSizePx: 2.0,
+            preview: (
+              <svg viewBox="0 0 120 36" className="w-full h-9 rounded-lg bg-[#040914] border border-neutral-800/80">
+                <defs>
+                  <linearGradient id="lw-prev-mirror" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor="#06b6d4" stopOpacity="0.25" />
+                    <stop offset="50%" stopColor="#38bdf8" />
+                    <stop offset="100%" stopColor="#818cf8" stopOpacity="0.25" />
+                  </linearGradient>
+                </defs>
+                <line x1="6" y1="18" x2="114" y2="18" stroke="#e0f2fe" strokeWidth="1" opacity="0.8" />
+                <path d="M 6 18 Q 30 4, 60 12 T 114 18" fill="none" stroke="url(#lw-prev-mirror)" strokeWidth="1.3" />
+                <path d="M 6 18 Q 30 32, 60 24 T 114 18" fill="none" stroke="url(#lw-prev-mirror)" strokeWidth="1.3" />
+                <path d="M 6 18 Q 38 9, 68 6 T 114 18" fill="none" stroke="url(#lw-prev-mirror)" strokeWidth="0.9" opacity="0.65" />
+                <path d="M 6 18 Q 38 27, 68 30 T 114 18" fill="none" stroke="url(#lw-prev-mirror)" strokeWidth="0.9" opacity="0.65" />
+              </svg>
+            ),
+          },
+          {
+            id: 'taut-string',
+            nameVi: 'Dây Đàn Căng 2 Đầu',
+            nameEn: 'Taut Plucked String',
+            descVi: 'Căng phẳng 2 đầu, xung sóng bật ở giữa',
+            descEn: 'Pinned flat ends with central acoustic plucks',
+            defaultCount: 3,
+            defaultColorSet: 'pure-white',
+            defaultSizePx: 2.0,
+            preview: (
+              <svg viewBox="0 0 120 36" className="w-full h-9 rounded-lg bg-[#030305] border border-neutral-800/80">
+                <line x1="6" y1="20" x2="114" y2="20" stroke="#ffffff" strokeWidth="1" opacity="0.55" />
+                <path
+                  d="M 6 20 L 24 20 C 28 20, 31 5, 34 5 C 37 5, 40 20, 44 20 L 82 20 C 85 20, 87 18, 89 18 C 91 18, 93 20, 96 20 L 114 20"
+                  fill="none"
+                  stroke="#ffffff"
+                  strokeWidth="1.5"
+                  opacity="0.95"
+                />
+                <path
+                  d="M 6 20 L 32 20 C 36 20, 39 11, 42 11 C 45 11, 48 20, 52 20 L 114 20"
+                  fill="none"
+                  stroke="#e2e8f0"
+                  strokeWidth="1.0"
+                  opacity="0.82"
+                />
+                <path
+                  d="M 6 20 L 42 20 C 46 20, 50 31, 54 31 C 58 31, 62 20, 66 20 L 114 20"
+                  fill="none"
+                  stroke="#cbd5e1"
+                  strokeWidth="1.0"
+                  opacity="0.78"
+                />
+              </svg>
+            ),
+          },
+        ];
+
+        const colorSets: Array<{
+          id: LineWaveColorSet;
+          nameVi: string;
+          nameEn: string;
+          gradient: string;
+        }> = [
+          {
+            id: 'sunset-neon',
+            nameVi: 'Hoàng Hôn Neon',
+            nameEn: 'Sunset Neon',
+            gradient: 'linear-gradient(90deg, #3b82f6, #7c3aed, #ec4899, #f97316, #facc15)',
+          },
+          {
+            id: 'aurora-prism',
+            nameVi: 'Cực Quang Prism',
+            nameEn: 'Aurora Prism',
+            gradient: 'linear-gradient(90deg, #e879f9, #38bdf8, #6366f1, #fb923c, #fde047)',
+          },
+          {
+            id: 'cyber-plasma',
+            nameVi: 'Plasma Điện Tử',
+            nameEn: 'Cyber Plasma',
+            gradient: 'linear-gradient(90deg, #22c55e, #38bdf8, #a855f7, #ec4899, #facc15)',
+          },
+          {
+            id: 'ocean-ice',
+            nameVi: 'Băng Xanh Cyan',
+            nameEn: 'Arctic Ice',
+            gradient: 'linear-gradient(90deg, #0284c7, #06b6d4, #38bdf8, #818cf8, #bae6fd)',
+          },
+          {
+            id: 'inferno-gold',
+            nameVi: 'Lửa Vàng Kim',
+            nameEn: 'Inferno Gold',
+            gradient: 'linear-gradient(90deg, #dc2626, #f97316, #f59e0b, #fde047, #ffffff)',
+          },
+          {
+            id: 'emerald-cyber',
+            nameVi: 'Ngọc Lục Bảo',
+            nameEn: 'Emerald Cyber',
+            gradient: 'linear-gradient(90deg, #059669, #10b981, #06b6d4, #84cc16, #a7f3d0)',
+          },
+          {
+            id: 'pure-white',
+            nameVi: 'Trắng Tinh Khiết',
+            nameEn: 'Pure White Glow',
+            gradient: 'linear-gradient(90deg, #94a3b8, #ffffff, #f8fafc, #ffffff, #94a3b8)',
+          },
+          {
+            id: 'custom',
+            nameVi: 'Theo Color & Gradient',
+            nameEn: 'Color & Gradient Styles',
+            gradient:
+              config.colorMode === 'solid'
+                ? config.primaryColor
+                : config.colorMode === 'rainbow'
+                ? 'linear-gradient(90deg, #f43f5e, #f59e0b, #10b981, #06b6d4, #8b5cf6, #ec4899)'
+                : config.colorMode === 'gradient2'
+                ? `linear-gradient(90deg, ${config.primaryColor}, ${config.secondaryColor})`
+                : `linear-gradient(90deg, ${config.primaryColor}, ${config.secondaryColor}, ${config.tertiaryColor || config.primaryColor})`,
+          },
+        ];
+
+        return (
+          <div className="p-4 rounded-2xl bg-gradient-to-br from-fuchsia-950/35 via-neutral-900/95 to-cyan-950/25 border border-fuchsia-500/35 shadow-xl space-y-4">
+            {/* Header */}
+            <div className="flex items-center justify-between pb-2.5 border-b border-fuchsia-500/20">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-fuchsia-500/20 border border-fuchsia-500/40 flex items-center justify-center text-fuchsia-300">
+                  <Waves className="w-4 h-4" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <span>{isVi ? 'Line Waves — Sóng Đường Đa Tầng 2D' : 'Line Waves Studio Customizer'}</span>
+                    <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-500/35 font-mono">
+                      {activeLineCount} {isVi ? 'đường' : 'lines'}
+                    </span>
+                  </h4>
+                  <p className="text-[10px] text-neutral-400">
+                    {isVi
+                      ? 'Chọn kiểu sóng đường, số lượng đường, bộ màu, cỡ nét (px) và hiệu ứng phát sáng Glow'
+                      : 'Choose wave style, line count, color set, pixel line size & neon glow effect'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  update({
+                    lineWaveStyle: 'silk-mesh',
+                    lineWaveCount: 12,
+                    lineWaveColorSet: 'sunset-neon',
+                    lineWaveSizePx: 1.5,
+                    lineWaveGlowEnabled: true,
+                    lineWaveGlowIntensity: 22,
+                    lineWaveFrequency: 1.5,
+                    lineWaveSpread: 1.0,
+                    lineWaveSpeed: 1.0,
+                    lineWaveEdgeTaper: true,
+                  })
+                }
+                className="text-[10px] px-2 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 flex items-center gap-1 border border-neutral-700 transition cursor-pointer"
+              >
+                <RotateCw className="w-3 h-3 text-fuchsia-400" />
+                <span>Reset</span>
+              </button>
+            </div>
+
+            {/* 1. Wave Style Selector */}
+            <div className="space-y-2">
+              <label className="text-[11px] font-bold text-fuchsia-200 uppercase tracking-wider flex items-center gap-1.5">
+                <Activity className="w-3.5 h-3.5 text-fuchsia-400" />
+                {isVi ? 'Kiểu Sóng Đường (Wave Style)' : 'Select Wave Style'}
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {waveStyles.map((ws) => {
+                  const selected = activeWaveStyle === ws.id;
+                  return (
+                    <button
+                      key={ws.id}
+                      type="button"
+                      onClick={() =>
+                        update({
+                          lineWaveStyle: ws.id,
+                          lineWaveCount: ws.defaultCount,
+                          lineWaveColorSet: ws.defaultColorSet,
+                          lineWaveSizePx: ws.defaultSizePx,
+                        })
+                      }
+                      className={`p-2 rounded-xl border text-left transition-all cursor-pointer space-y-1.5 ${
+                        selected
+                          ? 'bg-fuchsia-500/15 border-fuchsia-400 ring-1 ring-fuchsia-500/40 text-white shadow-md'
+                          : 'bg-neutral-950/60 border-neutral-800 text-neutral-300 hover:border-neutral-600'
+                      }`}
+                    >
+                      {ws.preview}
+                      <div>
+                        <div className="text-[11px] font-bold leading-tight">
+                          {isVi ? ws.nameVi : ws.nameEn}
+                        </div>
+                        <div className="text-[9px] text-neutral-400 leading-snug mt-0.5">
+                          {isVi ? ws.descVi : ws.descEn}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 2. Color Set Selector */}
+            <div className="space-y-2 pt-2 border-t border-neutral-800/80">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-bold text-neutral-200 flex items-center gap-1.5">
+                  <Palette className="w-3.5 h-3.5 text-fuchsia-400" />
+                  {isVi ? 'Bộ Màu Sóng (Color Set)' : 'Wave Color Set'}
+                </label>
+                {activeColorSet === 'custom' && (
+                  <span className="text-[9px] text-fuchsia-300">
+                    {isVi ? 'Dùng bảng màu bên dưới' : 'Uses palette below'}
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                {colorSets.map((cs) => {
+                  const selected = activeColorSet === cs.id;
+                  return (
+                    <button
+                      key={cs.id}
+                      type="button"
+                      onClick={() => update({ lineWaveColorSet: cs.id })}
+                      className={`p-1.5 rounded-xl border text-left transition-all cursor-pointer ${
+                        selected
+                          ? 'bg-fuchsia-500/20 border-fuchsia-400 text-white shadow-sm'
+                          : 'bg-neutral-950/60 border-neutral-800 text-neutral-400 hover:text-neutral-200 hover:border-neutral-700'
+                      }`}
+                    >
+                      <div
+                        className="w-full h-2.5 rounded-md mb-1 border border-white/10"
+                        style={{ background: cs.gradient }}
+                      />
+                      <span className="text-[10px] font-semibold block truncate">
+                        {isVi ? cs.nameVi : cs.nameEn}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 3. Number of Lines & Line Size (px) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-neutral-800/80">
+              {/* Number of Lines */}
+              <div className="bg-neutral-950/60 p-2.5 rounded-xl border border-neutral-800/90 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-neutral-200 font-semibold text-[11px]">
+                    {isVi ? 'Số Lượng Đường Sóng' : 'Number of Lines'}
+                  </span>
+                  <span className="text-fuchsia-400 font-mono font-bold text-[11px]">
+                    {activeLineCount}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={24}
+                  step={1}
+                  value={activeLineCount}
+                  onChange={(e) => update({ lineWaveCount: parseInt(e.target.value, 10) })}
+                  className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-fuchsia-500"
+                />
+                <div className="flex items-center gap-1 justify-between">
+                  {[3, 6, 10, 14, 20].map((cnt) => (
+                    <button
+                      key={cnt}
+                      type="button"
+                      onClick={() => update({ lineWaveCount: cnt })}
+                      className={`px-1.5 py-0.5 rounded text-[9px] font-mono transition cursor-pointer ${
+                        activeLineCount === cnt
+                          ? 'bg-fuchsia-500 text-neutral-950 font-bold'
+                          : 'bg-neutral-800 text-neutral-400 hover:text-white'
+                      }`}
+                    >
+                      {cnt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Line Size in Pixels */}
+              <div className="bg-neutral-950/60 p-2.5 rounded-xl border border-neutral-800/90 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-neutral-200 font-semibold text-[11px]">
+                    {isVi ? 'Kích Thước Nét Vẽ (px)' : 'Line Size (px)'}
+                  </span>
+                  <span className="text-cyan-400 font-mono font-bold text-[11px]">
+                    {activeLineSizePx.toFixed(1)}px
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0.5}
+                  max={12}
+                  step={0.5}
+                  value={activeLineSizePx}
+                  onChange={(e) => update({ lineWaveSizePx: parseFloat(e.target.value) })}
+                  className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                />
+                <div className="flex items-center gap-1 justify-between">
+                  {[1, 2, 3.5, 6, 10].map((px) => (
+                    <button
+                      key={px}
+                      type="button"
+                      onClick={() => update({ lineWaveSizePx: px })}
+                      className={`px-1.5 py-0.5 rounded text-[9px] font-mono transition cursor-pointer ${
+                        activeLineSizePx === px
+                          ? 'bg-cyan-400 text-neutral-950 font-bold'
+                          : 'bg-neutral-800 text-neutral-400 hover:text-white'
+                      }`}
+                    >
+                      {px}px
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* 4. Glow Effect Controls */}
+            <div className="p-3 rounded-xl bg-neutral-950/70 border border-fuchsia-500/25 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Sparkles className={`w-4 h-4 ${glowOn ? 'text-fuchsia-400' : 'text-neutral-500'}`} />
+                  <div>
+                    <div className="text-[11px] font-bold text-neutral-100">
+                      {isVi ? 'Hiệu Ứng Phát Sáng (Glow Effect)' : 'Neon Glow Effect'}
+                    </div>
+                    <div className="text-[9px] text-neutral-400">
+                      {isVi ? 'Phát quang đa tầng, hòa trộn ánh sáng & lõi trắng rực' : 'Multi-pass luminous aura, additive blend & bright core'}
+                    </div>
+                  </div>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={glowOn}
+                    onChange={(e) => update({ lineWaveGlowEnabled: e.target.checked })}
+                    className="sr-only peer"
+                  />
+                  <div className="w-9 h-5 bg-neutral-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-fuchsia-500" />
+                </label>
+              </div>
+
+              {glowOn && (
+                <div>
+                  <div className="flex justify-between text-[11px] mb-1">
+                    <span className="text-neutral-300">
+                      {isVi ? 'Cường Độ Phát Sáng (Glow Intensity)' : 'Glow Intensity'}
+                    </span>
+                    <span className="text-fuchsia-400 font-mono font-bold">{glowIntensity}px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={60}
+                    step={1}
+                    value={glowIntensity}
+                    onChange={(e) => update({ lineWaveGlowIntensity: parseInt(e.target.value, 10) })}
+                    className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-fuchsia-500"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* 5. Wave Frequency, Line Spread, Flow Speed & Edge Taper */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+              <div>
+                <div className="flex justify-between text-[10px] mb-1">
+                  <span className="text-neutral-300">{isVi ? 'Tần số sóng' : 'Wave Freq'}</span>
+                  <span className="text-fuchsia-300 font-mono font-bold">{(config.lineWaveFrequency ?? 1.5).toFixed(1)}x</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.5}
+                  max={4.0}
+                  step={0.1}
+                  value={config.lineWaveFrequency ?? 1.5}
+                  onChange={(e) => update({ lineWaveFrequency: parseFloat(e.target.value) })}
+                  className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-fuchsia-500"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between text-[10px] mb-1">
+                  <span className="text-neutral-300">{isVi ? 'Độ tách đường' : 'Line Spread'}</span>
+                  <span className="text-fuchsia-300 font-mono font-bold">{(config.lineWaveSpread ?? 1.0).toFixed(1)}x</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.2}
+                  max={2.5}
+                  step={0.1}
+                  value={config.lineWaveSpread ?? 1.0}
+                  onChange={(e) => update({ lineWaveSpread: parseFloat(e.target.value) })}
+                  className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-fuchsia-500"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between text-[10px] mb-1">
+                  <span className="text-neutral-300">{isVi ? 'Tốc độ rung' : 'Vibrate Speed'}</span>
+                  <span className="text-fuchsia-300 font-mono font-bold">{(config.lineWaveSpeed ?? 1.0).toFixed(1)}x</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.2}
+                  max={3.0}
+                  step={0.1}
+                  value={config.lineWaveSpeed ?? 1.0}
+                  onChange={(e) => update({ lineWaveSpeed: parseFloat(e.target.value) })}
+                  className="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-fuchsia-500"
+                />
+              </div>
+            </div>
+
+            <label className="flex items-center justify-between p-2.5 rounded-xl bg-neutral-950/60 border border-neutral-800 cursor-pointer">
+              <div>
+                <span className="text-[11px] font-semibold text-neutral-200 block">
+                  {isVi ? 'Thu Nhỏ & Mờ Dần Hai Đầu (Edge Taper)' : 'Smooth Tapered Edges'}
+                </span>
+                <span className="text-[9px] text-neutral-400">
+                  {isVi ? 'Hội tụ và mờ mềm hai đầu trái/phải như dải sóng ánh sáng' : 'Gracefully tapers wave height and opacity at left & right edges'}
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={config.lineWaveEdgeTaper !== false}
+                onChange={(e) => update({ lineWaveEdgeTaper: e.target.checked })}
+                className="rounded text-fuchsia-500 focus:ring-fuchsia-500 bg-neutral-800 border-neutral-700"
+              />
+            </label>
+          </div>
+        );
+      })()}
 
       {/* 3D.js Three.js Engine Dedicated Custom Settings Panel */}
       {is3DActive && (
@@ -2931,7 +3587,12 @@ export const VisualizerTab: React.FC<VisualizerTabProps> = ({
           ).map((m) => (
             <button
               key={m.id}
-              onClick={() => update({ colorMode: m.id as VisualizerColorMode })}
+              onClick={() =>
+                update({
+                  colorMode: m.id as VisualizerColorMode,
+                  ...(config.type === 'line-waves' ? { lineWaveColorSet: 'custom' as LineWaveColorSet } : {}),
+                })
+              }
               className={`py-1.5 px-1 text-center rounded-lg text-xs font-medium transition-all cursor-pointer truncate ${
                 config.colorMode === m.id
                   ? 'bg-rose-600 text-white font-semibold shadow-sm'
@@ -2974,7 +3635,12 @@ export const VisualizerTab: React.FC<VisualizerTabProps> = ({
               <input
                 type="color"
                 value={config.primaryColor}
-                onChange={(e) => update({ primaryColor: e.target.value })}
+                onChange={(e) =>
+                  update({
+                    primaryColor: e.target.value,
+                    ...(config.type === 'line-waves' ? { lineWaveColorSet: 'custom' as LineWaveColorSet } : {}),
+                  })
+                }
                 className="w-6 h-6 rounded border-0 cursor-pointer bg-transparent"
               />
               <span className="text-[11px] font-mono text-neutral-300 truncate">
@@ -2991,7 +3657,12 @@ export const VisualizerTab: React.FC<VisualizerTabProps> = ({
               <input
                 type="color"
                 value={config.secondaryColor}
-                onChange={(e) => update({ secondaryColor: e.target.value })}
+                onChange={(e) =>
+                  update({
+                    secondaryColor: e.target.value,
+                    ...(config.type === 'line-waves' ? { lineWaveColorSet: 'custom' as LineWaveColorSet } : {}),
+                  })
+                }
                 className="w-6 h-6 rounded border-0 cursor-pointer bg-transparent"
               />
               <span className="text-[11px] font-mono text-neutral-300 truncate">
@@ -3008,7 +3679,12 @@ export const VisualizerTab: React.FC<VisualizerTabProps> = ({
               <input
                 type="color"
                 value={config.tertiaryColor}
-                onChange={(e) => update({ tertiaryColor: e.target.value })}
+                onChange={(e) =>
+                  update({
+                    tertiaryColor: e.target.value,
+                    ...(config.type === 'line-waves' ? { lineWaveColorSet: 'custom' as LineWaveColorSet } : {}),
+                  })
+                }
                 className="w-6 h-6 rounded border-0 cursor-pointer bg-transparent"
               />
               <span className="text-[11px] font-mono text-neutral-300 truncate">
@@ -3524,6 +4200,7 @@ export const VisualizerTab: React.FC<VisualizerTabProps> = ({
           )}
 
           {/* Bar Count, Bar Gap & Bar Width Configuration */}
+          {config.type !== 'line-waves' && (
           <div className="p-3 bg-neutral-900/70 rounded-xl border border-neutral-800/90 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-neutral-200 flex items-center gap-1.5">
@@ -3663,6 +4340,7 @@ export const VisualizerTab: React.FC<VisualizerTabProps> = ({
               </div>
             </div>
           </div>
+          )}
 
           {/* SPECIALIZED STUDIO SETTINGS FOR MINIMAL DOTS */}
           {config.type === 'minimal-pulse' && (

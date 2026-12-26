@@ -792,7 +792,11 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
                 setActiveDragElement('visualizer');
               }}
               className={`absolute border-2 border-dashed rounded-2xl transition-all cursor-grab active:cursor-grabbing group pointer-events-auto select-none ${
-                activeDragElement === 'visualizer' || activeTab === 'visualizer2d' ? 'z-30' : 'z-20'
+                activeDragElement === 'visualizer' || activeTab === 'visualizer2d'
+                  ? 'z-30'
+                  : (visualizer.layerOrder2D3D || visualizer3D?.layerOrder2D3D) === '3d-above-2d'
+                    ? 'z-[19]'
+                    : 'z-20'
               } ${
                 activeDragElement === 'visualizer'
                   ? 'border-purple-400 bg-purple-950/35 shadow-lg shadow-purple-500/40 ring-2 ring-purple-400/50'
@@ -827,7 +831,11 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
                 setActiveDragElement('visualizer3d');
               }}
               className={`absolute border-2 border-dashed rounded-2xl transition-all cursor-grab active:cursor-grabbing group pointer-events-auto select-none ${
-                activeDragElement === 'visualizer3d' || activeTab === 'visualizer3d' ? 'z-30' : 'z-20'
+                activeDragElement === 'visualizer3d' || activeTab === 'visualizer3d'
+                  ? 'z-30'
+                  : (visualizer?.layerOrder2D3D || visualizer3D.layerOrder2D3D) === '3d-above-2d'
+                    ? 'z-20'
+                    : 'z-[19]'
               } ${
                 activeDragElement === 'visualizer3d'
                   ? 'border-indigo-400 bg-indigo-950/35 shadow-lg shadow-indigo-500/40 ring-2 ring-indigo-400/50'

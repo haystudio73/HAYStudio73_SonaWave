@@ -20,6 +20,7 @@ export type VisualizerType =
   | 'laser-beams'            // Stage EDM concert scanning laser beams
   | 'starburst-core'         // Multi-point pulsating starburst nova
   | 'audio-equalizer-grid'   // Multi-tiered floating digital EQ cascade blocks
+  | 'line-waves'             // Multi-strand glowing 2D Line Waves (Silk Mesh, Harmonic Braid, Plasma Weave, Mirror Horizon)
   // 3D.js (Three.js WebGL) Visualizers:
   | '3d-cube-matrix'         // 3D Audio Cube Equalizer Matrix Field
   | '3d-sphere-waveform'     // 3D Cyber Wireframe Audio Sphere / Icosahedron
@@ -181,8 +182,23 @@ export interface ThreeDVisualizerSettings {
 
 export type VisualizerColorMode = 'solid' | 'gradient2' | 'gradient3' | 'rainbow' | 'neon-glow';
 
+export type LineWaveStyle = 'silk-mesh' | 'harmonic-braid' | 'plasma-weave' | 'mirror-horizon' | 'taut-string';
+
+export type LineWaveColorSet =
+  | 'sunset-neon'
+  | 'aurora-prism'
+  | 'cyber-plasma'
+  | 'ocean-ice'
+  | 'inferno-gold'
+  | 'emerald-cyber'
+  | 'pure-white'
+  | 'custom';
+
+export type VisualizerLayerOrder2D3D = '2d-above-3d' | '3d-above-2d';
+
 export interface VisualizerConfig {
   visible?: boolean;     // Bật / tắt hiển thị sóng âm Visualizer (default true)
+  layerOrder2D3D?: VisualizerLayerOrder2D3D; // Thứ tự trên/dưới giữa Visualizer 2D và 3D (default '2d-above-3d')
   showBottomCredit?: boolean; // Bật / tắt nhãn bản quyền "🔥 Visualizer by HAY Studio73" ở cạnh đáy màn hình (default true)
   bottomCreditText?: string;  // Tùy chỉnh nội dung nhãn bản quyền ở đáy (mặc định: "🔥 Visualizer by HAY Studio73")
   type: VisualizerType;
@@ -281,6 +297,18 @@ export interface VisualizerConfig {
   starburstCoreRadius?: number;                    // Kích cỡ lõi năng lượng trung tâm (5 - 50px)
   starburstParticleBurst?: boolean;                // Hạt năng lượng bắn tỏa ra theo nhịp Bass
   starburstHaloBloom?: boolean;                    // Hào quang vầng sáng cực đại quanh lõi
+
+  // Line Waves (Sóng Đường Đa Tầng 2D) Private Options
+  lineWaveStyle?: LineWaveStyle;           // 'silk-mesh' | 'harmonic-braid' | 'plasma-weave' | 'mirror-horizon'
+  lineWaveCount?: number;                  // Số lượng đường sóng (1 đến 24, mặc định theo từng kiểu)
+  lineWaveColorSet?: LineWaveColorSet;     // Bộ màu sóng (sunset-neon, aurora-prism, cyber-plasma, ...)
+  lineWaveSizePx?: number;                 // Kích thước nét vẽ tính theo pixel (0.5px đến 12px)
+  lineWaveGlowEnabled?: boolean;           // Bật/tắt hiệu ứng phát sáng Glow Effect (mặc định true)
+  lineWaveGlowIntensity?: number;          // Cường độ phát sáng Glow (0 đến 60px, mặc định 22)
+  lineWaveFrequency?: number;              // Tần số gợn sóng (0.5x đến 4.0x, mặc định 1.5)
+  lineWaveSpread?: number;                 // Độ tách khoảng cách giữa các đường sóng (0.2x đến 2.5x, mặc định 1.0)
+  lineWaveSpeed?: number;                  // Tốc độ chuyển động sóng (0.2x đến 3.0x, mặc định 1.0)
+  lineWaveEdgeTaper?: boolean;             // Thu nhỏ & mờ dần hai đầu sóng (mặc định true)
 
   // Visualizer 2D Rotation & Auto-Rotate (Góc Xoay Visualizer 2D)
   rotationAngle?: number;            // Góc xoay thủ công (0 đến 360 độ, 90, 180, 270...)

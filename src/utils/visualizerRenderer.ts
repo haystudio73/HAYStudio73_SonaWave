@@ -2144,73 +2144,20 @@ export class VisualizerRenderer {
       this.visualizerOpacity = Math.max(0, this.visualizerOpacity - 0.08);
     }
 
-    // 5A. Render 3D Visualizer (Three.js WebGL) independently — can run simultaneously with 2D Visualizer
+    // 5. Render 2D & 3D Visualizers with configurable top/bottom layer order (2d-above-3d vs 3d-above-2d)
     const isVis3DVisible = Boolean(visualizer3D && visualizer3D.visible !== false);
-    if (this.visualizerOpacity > 0.005 && isVis3DVisible && visualizer3D) {
-      sceneCtx.save();
-      sceneCtx.globalAlpha = this.visualizerOpacity;
-      this.renderVisualizer(
-        sceneCtx,
-        width,
-        height,
-        visualizer3D,
-        freqData,
-        timeData,
-        bassIntensity,
-        trebleIntensity,
-        beatIntensity,
-        currentTime
-      );
-      sceneCtx.restore();
-    }
-
-    // 5B. Render 2D Waveform / Audio Visualizer (with Scene Transitions & Visibility support)
     const isVisVisible = visualizer.visible !== false && transState.activeVis?.visible !== false;
-    if (this.visualizerOpacity > 0.005 && isVisVisible) {
-      const activeVis = transState.activeVis;
-      const nextVis = transState.nextVis;
+    const is3DAbove2D = (visualizer.layerOrder2D3D || visualizer3D?.layerOrder2D3D) === '3d-above-2d';
 
-      if (transState.isTransitioning && nextVis && (nextVis.type !== activeVis.type || nextVis.primaryColor !== activeVis.primaryColor)) {
-        // Smooth morphing crossfade between active and incoming visualizers
-        sceneCtx.save();
-        sceneCtx.globalAlpha = this.visualizerOpacity * (1 - transState.progress);
-        this.renderVisualizer(
-          sceneCtx,
-          width,
-          height,
-          activeVis,
-          freqData,
-          timeData,
-          bassIntensity,
-          trebleIntensity,
-          beatIntensity,
-          currentTime
-        );
-        sceneCtx.restore();
-
-        sceneCtx.save();
-        sceneCtx.globalAlpha = this.visualizerOpacity * transState.progress;
-        this.renderVisualizer(
-          sceneCtx,
-          width,
-          height,
-          nextVis,
-          freqData,
-          timeData,
-          bassIntensity,
-          trebleIntensity,
-          beatIntensity,
-          currentTime
-        );
-        sceneCtx.restore();
-      } else {
+    const render3DLayer = () => {
+      if (this.visualizerOpacity > 0.005 && isVis3DVisible && visualizer3D) {
         sceneCtx.save();
         sceneCtx.globalAlpha = this.visualizerOpacity;
         this.renderVisualizer(
           sceneCtx,
           width,
           height,
-          activeVis,
+          visualizer3D,
           freqData,
           timeData,
           bassIntensity,
@@ -2220,6 +2167,72 @@ export class VisualizerRenderer {
         );
         sceneCtx.restore();
       }
+    };
+
+    const render2DLayer = () => {
+      if (this.visualizerOpacity > 0.005 && isVisVisible) {
+        const activeVis = transState.activeVis;
+        const nextVis = transState.nextVis;
+
+        if (transState.isTransitioning && nextVis && (nextVis.type !== activeVis.type || nextVis.primaryColor !== activeVis.primaryColor)) {
+          // Smooth morphing crossfade between active and incoming visualizers
+          sceneCtx.save();
+          sceneCtx.globalAlpha = this.visualizerOpacity * (1 - transState.progress);
+          this.renderVisualizer(
+            sceneCtx,
+            width,
+            height,
+            activeVis,
+            freqData,
+            timeData,
+            bassIntensity,
+            trebleIntensity,
+            beatIntensity,
+            currentTime
+          );
+          sceneCtx.restore();
+
+          sceneCtx.save();
+          sceneCtx.globalAlpha = this.visualizerOpacity * transState.progress;
+          this.renderVisualizer(
+            sceneCtx,
+            width,
+            height,
+            nextVis,
+            freqData,
+            timeData,
+            bassIntensity,
+            trebleIntensity,
+            beatIntensity,
+            currentTime
+          );
+          sceneCtx.restore();
+        } else {
+          sceneCtx.save();
+          sceneCtx.globalAlpha = this.visualizerOpacity;
+          this.renderVisualizer(
+            sceneCtx,
+            width,
+            height,
+            activeVis,
+            freqData,
+            timeData,
+            bassIntensity,
+            trebleIntensity,
+            beatIntensity,
+            currentTime
+          );
+          sceneCtx.restore();
+        }
+      }
+    };
+
+    if (is3DAbove2D) {
+      render2DLayer();
+      render3DLayer();
+    } else {
+      render3DLayer();
+      render2DLayer();
     }
 
     // 5.2 Render Track Card if configured 'front-visualizer'
@@ -9581,6 +9594,650 @@ export class VisualizerRenderer {
           ctx.stroke();
           ctx.restore();
         }
+        break;
+      }
+
+      case 'line-waves': {
+        const waveStyle = v.lineWaveStyle || 'silk-mesh';
+        const defaultCount =
+          waveStyle === 'silk-mesh' ? 12 :
+          waveStyle === 'harmonic-braid' ? 4 :
+          waveStyle === 'plasma-weave' ? 10 :
+          waveStyle === 'taut-string' ? 3 : 8;
+        const lineCount = Math.max(1, Math.min(24, Math.round(v.lineWaveCount ?? defaultCount)));
+        const colorSetKey = v.lineWaveColorSet || (
+          waveStyle === 'silk-mesh' ? 'sunset-neon' :
+          waveStyle === 'harmonic-braid' ? 'aurora-prism' :
+          waveStyle === 'plasma-weave' ? 'cyber-plasma' :
+          waveStyle === 'taut-string' ? 'pure-white' : 'aurora-prism'
+        );
+        const lineSizePx = Math.max(0.5, Math.min(12, v.lineWaveSizePx ?? (
+          waveStyle === 'silk-mesh' ? 1.5 :
+          waveStyle === 'harmonic-braid' ? 2.5 :
+          waveStyle === 'taut-string' ? 2.0 :
+          waveStyle === 'plasma-weave' ? 2.0 : 2.0
+        )));
+        const glowOn = v.lineWaveGlowEnabled !== false;
+        const glowPx = glowOn
+          ? (this.highPerformanceMode
+              ? Math.min(8, (v.lineWaveGlowIntensity ?? 22) * 0.35)
+              : Math.max(0, (v.lineWaveGlowIntensity ?? 22) * (1 + dynamicPulse * 0.35)))
+          : 0;
+        const waveFreq = Math.max(0.5, Math.min(4.0, v.lineWaveFrequency ?? 1.5));
+        const lineSpread = Math.max(0.2, Math.min(2.5, v.lineWaveSpread ?? 1.0));
+        const flowSpeed = Math.max(0.2, Math.min(3.0, v.lineWaveSpeed ?? 1.0));
+        const edgeTaper = v.lineWaveEdgeTaper !== false;
+
+        // Color set palettes matching reference styles + Color & Gradient Styles ('custom')
+        const customColors: string[] = (() => {
+          const p1 = v.primaryColor || '#ec4899';
+          const p2 = v.secondaryColor || '#06b6d4';
+          const p3 = v.tertiaryColor || p1;
+          if (v.colorMode === 'solid') {
+            return [p1];
+          }
+          if (v.colorMode === 'rainbow') {
+            return ['#f43f5e', '#f59e0b', '#10b981', '#06b6d4', '#8b5cf6', '#ec4899'];
+          }
+          if (v.colorMode === 'gradient2') {
+            return [p1, p2];
+          }
+          // gradient3 or neon-glow
+          return [p1, p2, p3];
+        })();
+
+        const colorPalettes: Record<string, string[]> = {
+          'sunset-neon': ['#3b82f6', '#7c3aed', '#ec4899', '#f97316', '#facc15', '#ec4899', '#6366f1'],
+          'aurora-prism': ['#e879f9', '#a855f7', '#38bdf8', '#6366f1', '#818cf8', '#fb923c', '#fde047'],
+          'cyber-plasma': ['#22c55e', '#38bdf8', '#6366f1', '#a855f7', '#ec4899', '#06b6d4', '#facc15'],
+          'ocean-ice': ['#0284c7', '#06b6d4', '#38bdf8', '#7dd3fc', '#818cf8', '#22d3ee', '#bae6fd'],
+          'inferno-gold': ['#dc2626', '#ea580c', '#f97316', '#f59e0b', '#facc15', '#fde047', '#ffffff'],
+          'emerald-cyber': ['#059669', '#10b981', '#14b8a6', '#06b6d4', '#84cc16', '#34d399', '#a7f3d0'],
+          'pure-white': ['#ffffff', '#f1f5f9', '#e2e8f0', '#ffffff', '#f8fafc', '#e2e8f0', '#ffffff'],
+          'custom': customColors,
+        };
+        const palette = colorPalettes[colorSetKey] || colorPalettes['sunset-neon'];
+        const isExactCustomGradient = colorSetKey === 'custom' && (v.colorMode === 'solid' || v.colorMode === 'gradient2' || v.colorMode === 'gradient3');
+
+        const waveW = width * Math.min(1.15, Math.max(0.45, v.scale));
+        const startX = centerX - waveW / 2;
+        const endX = startX + waveW;
+        const points = this.highPerformanceMode ? 72 : 120;
+        const stepX = waveW / (points - 1);
+        const maxBaseAmp = Math.min(height * 0.28, 170) * amp * Math.min(1.35, Math.max(0.6, v.scale));
+
+        // Precompute smooth audio energy curve along [0..points-1]
+        const energyCurve = new Float32Array(points);
+        let avgEnergy = 0;
+        for (let i = 0; i < points; i++) {
+          const t = i / (points - 1);
+          // Symmetrical fold so low/mid frequencies animate center & flanks organically
+          const fold = Math.abs(t - 0.5) * 2;
+          const binFloat = Math.pow(fold, 1.15) * (dataLength * 0.55);
+          const b0 = Math.min(dataLength - 1, Math.floor(binFloat));
+          const b1 = Math.min(dataLength - 1, b0 + 1);
+          const frac = binFloat - b0;
+          const spec = ((freqData[b0] || 0) * (1 - frac) + (freqData[b1] || 0) * frac) / 255;
+          const timeIdx = Math.floor(t * (timeData.length - 1));
+          const timeSample = ((timeData[timeIdx] ?? 128) - 128) / 128;
+          const val = Math.max(0.14, spec * 0.85 + Math.abs(timeSample) * 0.35 + bassIntensity * 0.18);
+          energyCurve[i] = val;
+          avgEnergy += val;
+        }
+        avgEnergy /= points;
+
+        // Smooth energyCurve with 2 passes of 3-tap box filter to eliminate spiky jaggedness
+        for (let pass = 0; pass < 2; pass++) {
+          for (let i = 1; i < points - 1; i++) {
+            energyCurve[i] = (energyCurve[i - 1] + energyCurve[i] * 2 + energyCurve[i + 1]) * 0.25;
+          }
+        }
+
+        // Helper: build horizontal gradient with optional edge alpha fade & color shift
+        const hexToRgba = (hex: string, a: number): string => {
+          const clean = hex.replace('#', '');
+          if (clean.length === 3) {
+            const r = parseInt(clean[0] + clean[0], 16);
+            const g = parseInt(clean[1] + clean[1], 16);
+            const b = parseInt(clean[2] + clean[2], 16);
+            return `rgba(${r},${g},${b},${a})`;
+          }
+          if (clean.length === 6) {
+            const r = parseInt(clean.slice(0, 2), 16);
+            const g = parseInt(clean.slice(2, 4), 16);
+            const b = parseInt(clean.slice(4, 6), 16);
+            return `rgba(${r},${g},${b},${a})`;
+          }
+          return hex;
+        };
+
+        const makeWaveGradient = (shiftIdx: number, alpha: number): CanvasGradient => {
+          const grad = ctx.createLinearGradient(startX, posY, endX, posY);
+          const len = palette.length;
+          if (isExactCustomGradient) {
+            if (len === 1) {
+              // Exact Solid mode
+              const c = palette[0];
+              if (edgeTaper) {
+                grad.addColorStop(0, hexToRgba(c, 0));
+                grad.addColorStop(0.1, hexToRgba(c, alpha));
+                grad.addColorStop(0.9, hexToRgba(c, alpha));
+                grad.addColorStop(1, hexToRgba(c, 0));
+              } else {
+                grad.addColorStop(0, hexToRgba(c, alpha));
+                grad.addColorStop(1, hexToRgba(c, alpha));
+              }
+              return grad;
+            }
+            // Exact 2-Color or 3-Color Gradient across the wave width
+            if (edgeTaper) {
+              grad.addColorStop(0, hexToRgba(palette[0], 0));
+              grad.addColorStop(0.1, hexToRgba(palette[0], alpha));
+              if (len === 3) {
+                grad.addColorStop(0.5, hexToRgba(palette[1], alpha));
+                grad.addColorStop(0.9, hexToRgba(palette[2], alpha));
+                grad.addColorStop(1, hexToRgba(palette[2], 0));
+              } else {
+                grad.addColorStop(0.9, hexToRgba(palette[1], alpha));
+                grad.addColorStop(1, hexToRgba(palette[1], 0));
+              }
+            } else {
+              for (let s = 0; s < len; s++) {
+                grad.addColorStop(s / Math.max(1, len - 1), hexToRgba(palette[s], alpha));
+              }
+            }
+            return grad;
+          }
+          const getCol = (idx: number) => palette[((idx % len) + len) % len];
+          if (edgeTaper) {
+            grad.addColorStop(0, hexToRgba(getCol(shiftIdx), 0));
+            grad.addColorStop(0.08, hexToRgba(getCol(shiftIdx), alpha * 0.65));
+            for (let s = 0; s < 5; s++) {
+              const stopPos = 0.16 + s * 0.17;
+              grad.addColorStop(stopPos, hexToRgba(getCol(shiftIdx + s), alpha));
+            }
+            grad.addColorStop(0.92, hexToRgba(getCol(shiftIdx + 5), alpha * 0.65));
+            grad.addColorStop(1, hexToRgba(getCol(shiftIdx + 5), 0));
+          } else {
+            for (let s = 0; s < len; s++) {
+              grad.addColorStop(s / Math.max(1, len - 1), hexToRgba(getCol(shiftIdx + s), alpha));
+            }
+          }
+          return grad;
+        };
+
+        const traceSmoothPolyline = (pts: { x: number; y: number }[]) => {
+          ctx.beginPath();
+          if (pts.length === 0) return;
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length - 1; i++) {
+            const mx = (pts[i].x + pts[i + 1].x) * 0.5;
+            const my = (pts[i].y + pts[i + 1].y) * 0.5;
+            ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+          }
+          const last = pts[pts.length - 1];
+          ctx.lineTo(last.x, last.y);
+        };
+
+        const drawGlowingStrand = (
+          pts: { x: number; y: number }[],
+          strokeGrad: CanvasGradient | string,
+          glowColorStr: string,
+          widthPx: number,
+          alpha: number,
+          coreWhiteAlpha: number = 0
+        ) => {
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          if (glowOn && glowPx > 0.5) {
+            // Wide soft neon aura pass
+            ctx.save();
+            ctx.globalAlpha = Math.min(1, alpha * 0.42);
+            ctx.strokeStyle = strokeGrad;
+            ctx.lineWidth = widthPx + Math.min(10, glowPx * 0.22);
+            ctx.shadowColor = glowColorStr;
+            ctx.shadowBlur = glowPx;
+            traceSmoothPolyline(pts);
+            ctx.stroke();
+            ctx.restore();
+          }
+          // Main crisp line pass
+          ctx.globalAlpha = Math.min(1, alpha);
+          ctx.strokeStyle = strokeGrad;
+          ctx.lineWidth = widthPx;
+          if (glowOn && glowPx > 0.5) {
+            ctx.shadowColor = glowColorStr;
+            ctx.shadowBlur = glowPx * 0.45;
+          } else {
+            ctx.shadowBlur = 0;
+          }
+          traceSmoothPolyline(pts);
+          ctx.stroke();
+
+          // Optional luminous white-hot inner filament
+          if (coreWhiteAlpha > 0.02 && widthPx >= 1.2) {
+            ctx.shadowBlur = 0;
+            ctx.globalAlpha = Math.min(0.9, coreWhiteAlpha);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = Math.max(0.6, widthPx * 0.35);
+            traceSmoothPolyline(pts);
+            ctx.stroke();
+          }
+          ctx.restore();
+        };
+
+        const timeT = currentTime * 2.2 * flowSpeed;
+
+        // Compute frequency band energies & sharp beat drive for vertical up-and-down vibration
+        const getBandEnergy = (bandStartRatio: number, bandEndRatio: number): number => {
+          const bStart = Math.max(0, Math.floor(bandStartRatio * dataLength));
+          const bEnd = Math.min(dataLength - 1, Math.max(bStart + 1, Math.floor(bandEndRatio * dataLength)));
+          let sum = 0;
+          for (let b = bStart; b <= bEnd; b++) sum += freqData[b] || 0;
+          return sum / ((bEnd - bStart + 1) * 255);
+        };
+        const subBand = getBandEnergy(0.01, 0.08);
+        const lowMidBand = getBandEnergy(0.08, 0.22);
+        const highMidBand = getBandEnergy(0.22, 0.45);
+        const trebleBand = getBandEnergy(0.45, 0.72);
+        const bandList = [subBand, lowMidBand, highMidBand, trebleBand];
+
+        // Strong vertical beat punch driven by bass + detected beat/BPM impulse
+        const beatPunch = Math.min(2.1, bassIntensity * 0.95 + dynamicPulse * 1.15);
+        const isSilent = avgEnergy < 0.16 && beatPunch < 0.05;
+        const beatVerticalGain = isSilent ? 0.22 : (0.35 + beatPunch * 0.95);
+
+        ctx.save();
+        // Reset base shadow before custom per-strand glow rendering
+        ctx.shadowBlur = 0;
+        if (glowOn && (waveStyle === 'silk-mesh' || waveStyle === 'plasma-weave')) {
+          ctx.globalCompositeOperation = 'lighter';
+        }
+
+        if (waveStyle === 'silk-mesh') {
+          // STYLE 1 (Reference Image 1): Layered Silk Ribbon Mesh — Standing-wave vertical beat vibration
+          const sheetCount = lineCount >= 4 ? 2 : 1;
+          const perSheet = Math.max(1, Math.ceil(lineCount / sheetCount));
+
+          for (let sheet = 0; sheet < sheetCount; sheet++) {
+            const sheetPhase = sheet * Math.PI * 0.55;
+            const sheetColorShift = sheet === 0 ? 0 : 2;
+            const sheetGlowCol = palette[(sheetColorShift + 2) % palette.length];
+            const sheetBand = sheet === 0 ? subBand : lowMidBand;
+
+            for (let l = 0; l < perSheet; l++) {
+              const globalIdx = sheet * perSheet + l;
+              if (globalIdx >= lineCount) break;
+              const u = perSheet > 1 ? l / (perSheet - 1) : 0.5; // 0..1 across sheet depth
+              const signedU = (u - 0.5) * 2; // -1..+1
+              const strandPts: { x: number; y: number }[] = [];
+
+              // Depth envelope scales vertical amplitude across nested silk strands
+              const ampScale = (0.36 + 0.78 * u) * (0.7 + 0.3 * lineSpread);
+              const fixedSpatialPhase = u * 0.85 * lineSpread + sheetPhase;
+              const freqA = (2.1 + sheet * 0.45) * waveFreq;
+              const freqB = (3.8 - sheet * 0.35) * waveFreq;
+
+              // Pure vertical standing-wave oscillators (anchored horizontally, vibrating UP & DOWN in place)
+              const oscA = Math.cos(timeT * (1.85 + sheet * 0.35) + sheet * 1.3 + u * 0.45);
+              const oscB = Math.sin(timeT * (2.55 - sheet * 0.25) + sheet * 2.1 - u * 0.35);
+              const oscC = Math.cos(timeT * 1.35 + signedU * 0.7);
+              const sheetDrive = beatVerticalGain * (0.65 + sheetBand * 0.95);
+
+              for (let i = 0; i < points; i++) {
+                const t = i / (points - 1);
+                const env = edgeTaper ? Math.pow(Math.sin(Math.PI * t), 1.45) : 1.0;
+                const e = energyCurve[i];
+
+                // Anchored spatial standing modes * vertical beat vibration
+                const mode1 = Math.sin(t * Math.PI * 2 * freqA + fixedSpatialPhase) * oscA;
+                const mode2 = Math.sin(t * Math.PI * 2 * freqB + u * 1.6) * oscB * 0.52;
+                const mode3 = Math.cos(t * Math.PI * 2 * (freqA * 0.55) + signedU * 1.1) * oscC * 0.34;
+
+                const standingWave = (mode1 + mode2 + mode3) * 0.58;
+                const yOff = standingWave * maxBaseAmp * ampScale * (0.28 + e * 1.15) * sheetDrive * env;
+                strandPts.push({ x: startX + i * stepX, y: posY + yOff });
+              }
+
+              const isLeadStrand = l === perSheet - 1 || l === 0;
+              const strandAlpha = isLeadStrand ? 0.92 : (0.28 + 0.45 * Math.sin(Math.PI * u));
+              const strandWidth = isLeadStrand ? lineSizePx * 1.25 : Math.max(0.6, lineSizePx * (0.65 + 0.35 * u));
+              const grad = makeWaveGradient(sheetColorShift + (u > 0.6 ? 1 : 0), strandAlpha);
+
+              drawGlowingStrand(
+                strandPts,
+                grad,
+                sheetGlowCol,
+                strandWidth,
+                strandAlpha,
+                isLeadStrand && glowOn ? 0.42 : 0
+              );
+            }
+          }
+        } else if (waveStyle === 'harmonic-braid') {
+          // STYLE 2 (Reference Image 2): Crisp Harmonic Sine Braids — Standing-wave vertical vibration on beat
+          const glowCol = palette[Math.floor(palette.length / 2)];
+          for (let l = 0; l < lineCount; l++) {
+            const u = lineCount > 1 ? l / (lineCount - 1) : 0.5;
+            const signedU = (u - 0.5) * 2;
+            const strandPts: { x: number; y: number }[] = [];
+
+            // Fixed horizontal phase stagger so braids stay anchored in place
+            const fixedPhase = l * 0.52 * lineSpread;
+            const freqMult = (2.5 + signedU * 0.12 * lineSpread) * waveFreq;
+            const ampWeight = 0.78 + 0.24 * Math.cos(u * Math.PI);
+            const bandE = bandList[l % bandList.length];
+
+            // Vertical standing-wave bounce (reverses smoothly up & down on beat, never slides sideways)
+            const verticalOsc = Math.cos(timeT * (1.75 + l * 0.18) + l * 0.7);
+            const harmonicOsc = Math.sin(timeT * (2.6 + l * 0.12) + l * 1.2);
+            const beatScale = (0.32 + bandE * 0.95 + beatPunch * 0.65);
+
+            for (let i = 0; i < points; i++) {
+              const t = i / (points - 1);
+              const env = edgeTaper ? Math.pow(Math.sin(Math.PI * t), 1.35) : 1.0;
+              const e = energyCurve[i];
+              const spatialPrimary = Math.sin(t * Math.PI * 2 * freqMult + fixedPhase) * verticalOsc;
+              const spatialHarmonic = Math.sin(t * Math.PI * 3.5 * waveFreq + l * 0.85) * harmonicOsc * 0.28;
+              const audioScale = (0.24 + e * 0.95) * beatScale;
+              const yOff = (spatialPrimary + spatialHarmonic) * maxBaseAmp * 0.62 * ampWeight * audioScale * env;
+              strandPts.push({ x: startX + i * stepX, y: posY + yOff });
+            }
+
+            const alpha = lineCount <= 5 ? (0.78 + 0.22 * (1 - u * 0.5)) : (0.48 + 0.45 * (1 - Math.abs(signedU) * 0.6));
+            const grad = makeWaveGradient(0, alpha);
+            drawGlowingStrand(
+              strandPts,
+              grad,
+              glowCol,
+              lineSizePx,
+              alpha,
+              glowOn ? 0.28 : 0
+            );
+          }
+        } else if (waveStyle === 'plasma-weave') {
+          // STYLE 3 (Reference Image 3): Intersecting Plasma Laser Weave — Vertical beat oscillation + crossing hotspots
+          const allStrands: { x: number; y: number }[][] = [];
+          const strandColors: string[] = [];
+
+          for (let l = 0; l < lineCount; l++) {
+            const u = lineCount > 1 ? l / (lineCount - 1) : 0.5;
+            const isAtmosphericWisp = lineCount >= 5 && l < Math.floor(lineCount * 0.3);
+            const strandPts: { x: number; y: number }[] = [];
+
+            // Anchored spatial frequencies per laser thread (no horizontal chasing)
+            const seedA = 1.45 + ((l * 1.6180339) % 2.4);
+            const seedB = 2.8 + ((l * 2.2360679) % 2.7);
+            const phaseA = l * 1.37 * lineSpread;
+            const phaseB = l * 2.13;
+            const ampFactor = isAtmosphericWisp
+              ? (0.95 + 0.45 * lineSpread)
+              : (0.45 + ((l * 0.37) % 0.65) * lineSpread);
+
+            const bandE = bandList[l % bandList.length];
+            const osc1 = Math.cos(timeT * (1.9 + u * 1.1) + l * 1.15);
+            const osc2 = Math.sin(timeT * (2.8 - u * 0.7) + l * 1.9);
+            const osc3 = Math.cos(timeT * (1.35 + (l % 3) * 0.4) + l * 0.6);
+            const strandBeatGain = beatVerticalGain * (0.62 + bandE * 0.95);
+
+            for (let i = 0; i < points; i++) {
+              const t = i / (points - 1);
+              const env = edgeTaper ? Math.pow(Math.sin(Math.PI * t), 1.1) : 1.0;
+              const e = energyCurve[i];
+              const w1 = Math.sin(t * Math.PI * 2 * seedA * waveFreq + phaseA) * osc1;
+              const w2 = Math.sin(t * Math.PI * 2 * seedB * waveFreq + phaseB) * osc2 * 0.55;
+              const w3 = Math.cos(t * Math.PI * 2 * (seedA * 0.5) + l) * osc3 * 0.35;
+              const yOff = (w1 + w2 + w3) * 0.52 * maxBaseAmp * ampFactor * (0.28 + e * 1.05) * strandBeatGain * env;
+              strandPts.push({ x: startX + i * stepX, y: posY + yOff });
+            }
+
+            allStrands.push(strandPts);
+            const mainHex = palette[l % palette.length];
+            strandColors.push(mainHex);
+
+            const alpha = isAtmosphericWisp ? 0.24 : (0.58 + 0.36 * (1 - Math.abs(u - 0.5)));
+            const strokeW = isAtmosphericWisp ? Math.max(0.8, lineSizePx * 0.75) : lineSizePx;
+            const grad = makeWaveGradient(l, alpha);
+            drawGlowingStrand(
+              strandPts,
+              grad,
+              mainHex,
+              strokeW,
+              alpha,
+              !isAtmosphericWisp && glowOn ? 0.45 : 0
+            );
+          }
+
+          // Subtle luminous white-hot energy flares where foreground plasma strands cross
+          if (glowOn && glowPx > 2 && allStrands.length >= 2 && !this.highPerformanceMode) {
+            let flareCount = 0;
+            const maxFlares = 10;
+            const startStrand = Math.min(allStrands.length - 1, Math.floor(lineCount * 0.3));
+            for (let a = startStrand; a < allStrands.length - 1 && flareCount < maxFlares; a++) {
+              const sA = allStrands[a];
+              const sB = allStrands[a + 1];
+              for (let i = 6; i < points - 6 && flareCount < maxFlares; i += 3) {
+                const prevDiff = sA[i - 1].y - sB[i - 1].y;
+                const currDiff = sA[i].y - sB[i].y;
+                if ((prevDiff <= 0 && currDiff >= 0) || (prevDiff >= 0 && currDiff <= 0)) {
+                  const fx = sA[i].x;
+                  const fy = (sA[i].y + sB[i].y) * 0.5;
+                  const flareR = (6 + glowPx * 0.38) * (0.75 + energyCurve[i] * 0.65 + beatPunch * 0.25);
+                  const rg = ctx.createRadialGradient(fx, fy, 0, fx, fy, flareR);
+                  rg.addColorStop(0, 'rgba(255,255,255,0.92)');
+                  rg.addColorStop(0.28, hexToRgba(strandColors[a], 0.55));
+                  rg.addColorStop(1, 'rgba(255,255,255,0)');
+                  ctx.fillStyle = rg;
+                  ctx.beginPath();
+                  ctx.arc(fx, fy, flareR, 0, Math.PI * 2);
+                  ctx.fill();
+
+                  // Crisp 4-point micro star cross glint
+                  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+                  ctx.lineWidth = Math.max(0.7, lineSizePx * 0.32);
+                  ctx.beginPath();
+                  ctx.moveTo(fx - flareR * 0.75, fy);
+                  ctx.lineTo(fx + flareR * 0.75, fy);
+                  ctx.moveTo(fx, fy - flareR * 0.55);
+                  ctx.lineTo(fx, fy + flareR * 0.55);
+                  ctx.stroke();
+
+                  flareCount++;
+                  i += 9; // space out intersections cleanly
+                }
+              }
+            }
+          }
+        } else if (waveStyle === 'taut-string') {
+          // STYLE 5 (Taut Acoustic Strings): Pinned flat at both ends, vibrating UP & DOWN in place to the beat
+          const smoothstep = (edge0: number, edge1: number, x: number): number => {
+            const clamped = Math.max(0, Math.min(1, (x - edge0) / Math.max(0.0001, edge1 - edge0)));
+            return clamped * clamped * (3 - 2 * clamped);
+          };
+
+          const makeStringGradient = (shiftIdx: number, alpha: number): CanvasGradient => {
+            const grad = ctx.createLinearGradient(startX, posY, endX, posY);
+            const len = palette.length;
+            if (isExactCustomGradient) {
+              if (len === 1) {
+                const c = palette[0];
+                if (edgeTaper) {
+                  grad.addColorStop(0, hexToRgba(c, alpha * 0.25));
+                  grad.addColorStop(0.06, hexToRgba(c, alpha));
+                  grad.addColorStop(0.94, hexToRgba(c, alpha));
+                  grad.addColorStop(1, hexToRgba(c, alpha * 0.25));
+                } else {
+                  grad.addColorStop(0, hexToRgba(c, alpha));
+                  grad.addColorStop(1, hexToRgba(c, alpha));
+                }
+                return grad;
+              }
+              if (edgeTaper) {
+                grad.addColorStop(0, hexToRgba(palette[0], alpha * 0.25));
+                grad.addColorStop(0.08, hexToRgba(palette[0], alpha));
+                if (len === 3) {
+                  grad.addColorStop(0.5, hexToRgba(palette[1], alpha));
+                  grad.addColorStop(0.92, hexToRgba(palette[2], alpha));
+                  grad.addColorStop(1, hexToRgba(palette[2], alpha * 0.25));
+                } else {
+                  grad.addColorStop(0.92, hexToRgba(palette[1], alpha));
+                  grad.addColorStop(1, hexToRgba(palette[1], alpha * 0.25));
+                }
+              } else {
+                for (let s = 0; s < len; s++) {
+                  grad.addColorStop(s / Math.max(1, len - 1), hexToRgba(palette[s], alpha));
+                }
+              }
+              return grad;
+            }
+            const getCol = (idx: number) => palette[((idx % len) + len) % len];
+            if (edgeTaper) {
+              grad.addColorStop(0, hexToRgba(getCol(shiftIdx), alpha * 0.25));
+              grad.addColorStop(0.06, hexToRgba(getCol(shiftIdx), alpha));
+              grad.addColorStop(0.35, hexToRgba(getCol(shiftIdx + 1), alpha));
+              grad.addColorStop(0.65, hexToRgba(getCol(shiftIdx + 2), alpha));
+              grad.addColorStop(0.94, hexToRgba(getCol(shiftIdx + 3), alpha));
+              grad.addColorStop(1, hexToRgba(getCol(shiftIdx + 3), alpha * 0.25));
+            } else {
+              for (let s = 0; s < len; s++) {
+                grad.addColorStop(s / Math.max(1, len - 1), hexToRgba(getCol(shiftIdx + s), alpha));
+              }
+            }
+            return grad;
+          };
+
+          // Subtle shared taut baseline glow across full length
+          const baseGrad = makeStringGradient(0, 0.55);
+          drawGlowingStrand(
+            [{ x: startX, y: posY }, { x: centerX, y: posY }, { x: endX, y: posY }],
+            baseGrad,
+            palette[0],
+            Math.max(1, lineSizePx * 0.85),
+            0.55,
+            glowOn ? 0.35 : 0
+          );
+
+          // Pulse width inversely scales with waveFreq (higher freq = sharper plucked bell curves)
+          const baseSigma = Math.max(0.018, 0.052 / Math.pow(waveFreq, 0.65));
+
+          for (let l = 0; l < lineCount; l++) {
+            const u = lineCount > 1 ? l / (lineCount - 1) : 0;
+            const strandPts: { x: number; y: number }[] = [];
+            const bandEnergy = bandList[l % bandList.length];
+            const secondaryEnergy = bandList[(l + 1) % bandList.length];
+
+            // Fixed anchored horizontal centers along the middle (NO sideways chasing!)
+            const spreadShift = (u - 0.5) * 0.16 * lineSpread;
+            const c1 = Math.max(0.22, Math.min(0.78, 0.36 + spreadShift));
+            const c2 = Math.max(0.22, Math.min(0.78, 0.52 - spreadShift * 0.6));
+            const c3 = Math.max(0.22, Math.min(0.80, 0.69 + spreadShift * 0.5));
+
+            const sigma1 = baseSigma * (0.85 + (l % 3) * 0.16);
+            const sigma2 = baseSigma * (1.05 + ((l + 1) % 3) * 0.18);
+            const sigma3 = baseSigma * 0.68;
+
+            // Vertical string-pluck oscillation: vibrates up & down in place strongly on every beat!
+            const pluckOsc1 = Math.cos(timeT * (2.6 + l * 0.45) + l * 1.1);
+            const pluckOsc2 = Math.cos(timeT * (2.9 + l * 0.35) + l * 1.9 + Math.PI * 0.85);
+            const pluckOsc3 = Math.sin(timeT * (3.4 + l * 0.5) + l * 0.7);
+
+            // Lead string snaps tall on bass/beat, companion strings bounce in rich counterpoint
+            const amp1 = maxBaseAmp * (0.14 + bandEnergy * 1.25 + beatPunch * 0.68) * (l === 0 ? 1.12 : (0.55 + 0.35 * (1 - u)));
+            const amp2 = maxBaseAmp * (0.10 + secondaryEnergy * 0.95 + dynamicPulse * 0.55) * (0.52 + 0.35 * (1 - u * 0.5));
+            const amp3 = maxBaseAmp * (0.04 + trebleBand * 0.45 + dynamicPulse * 0.18);
+
+            for (let i = 0; i < points; i++) {
+              const t = i / (points - 1);
+              // Firmly pin both left and right ends flat at y = posY
+              const pinMask = smoothstep(0.08, 0.19, t) * (1 - smoothstep(0.81, 0.92, t));
+
+              const d1 = (t - c1) / sigma1;
+              const d2 = (t - c2) / sigma2;
+              const d3 = (t - c3) / sigma3;
+
+              const g1 = Math.exp(-d1 * d1);
+              const g2 = Math.exp(-d2 * d2);
+              const g3 = Math.exp(-d3 * d3);
+
+              // Subtle real-time acoustic string tension micro-vibration
+              const timeIdx = Math.floor(t * (timeData.length - 1));
+              const microSample = ((timeData[timeIdx] ?? 128) - 128) / 128;
+              const microVibration = microSample * 3.2 * (0.3 + beatPunch * 0.7) * pinMask;
+
+              const yOff = (-amp1 * pluckOsc1 * g1 + amp2 * pluckOsc2 * g2 - amp3 * pluckOsc3 * g3) * pinMask + microVibration;
+              strandPts.push({ x: startX + i * stepX, y: posY + yOff });
+            }
+
+            const isLead = l === 0;
+            const alpha = isLead ? 0.96 : (0.55 + 0.32 * (1 - u));
+            const strokeW = isLead ? lineSizePx : Math.max(0.75, lineSizePx * (0.65 + 0.25 * (1 - u)));
+            const grad = makeStringGradient(l, alpha);
+            drawGlowingStrand(
+              strandPts,
+              grad,
+              palette[l % palette.length],
+              strokeW,
+              alpha,
+              isLead && glowOn ? 0.55 : (glowOn ? 0.25 : 0)
+            );
+          }
+        } else {
+          // STYLE 4: Symmetric Mirrored Horizon Waves — Anchored standing waves pumping UP & DOWN on beat
+          const pairCount = Math.max(1, Math.ceil(lineCount / 2));
+          const glowCol = palette[1 % palette.length];
+
+          // Luminous center horizon line
+          const centerPts = [
+            { x: startX, y: posY },
+            { x: centerX, y: posY },
+            { x: endX, y: posY },
+          ];
+          drawGlowingStrand(
+            centerPts,
+            makeWaveGradient(0, 0.75),
+            glowCol,
+            Math.max(1, lineSizePx * 0.8),
+            0.75,
+            glowOn ? 0.55 : 0
+          );
+
+          for (let p = 0; p < pairCount; p++) {
+            const u = pairCount > 1 ? p / (pairCount - 1) : 0.5;
+            const upperPts: { x: number; y: number }[] = [];
+            const lowerPts: { x: number; y: number }[] = [];
+            const freqM = (1.8 + u * 1.4) * waveFreq;
+            const phaseM = p * 0.72 * lineSpread;
+            const layerScale = (0.35 + 0.75 * ((p + 1) / pairCount)) * (0.7 + 0.3 * lineSpread);
+            const bandE = bandList[p % bandList.length];
+
+            // Vertical breathing & beat kick pulse (anchored horizontally)
+            const vertBounce = 0.55 + 0.45 * Math.abs(Math.cos(timeT * (1.8 + p * 0.35) + p * 0.8));
+            const pumpGain = (0.35 + bandE * 0.85 + beatPunch * 0.65) * vertBounce;
+
+            for (let i = 0; i < points; i++) {
+              const t = i / (points - 1);
+              const env = edgeTaper ? Math.pow(Math.sin(Math.PI * t), 1.4) : 1.0;
+              const e = energyCurve[i];
+              const standingShape = Math.abs(
+                Math.sin(t * Math.PI * 2 * freqM + phaseM) * 0.68 +
+                Math.sin(t * Math.PI * 4 * freqM + p * 1.1) * 0.32
+              );
+              const displacement = (standingShape * 0.65 * pumpGain + e * 0.85 * (0.6 + beatPunch * 0.5)) * maxBaseAmp * 0.72 * layerScale * env;
+              upperPts.push({ x: startX + i * stepX, y: posY - displacement });
+              lowerPts.push({ x: startX + i * stepX, y: posY + displacement });
+            }
+
+            const alpha = 0.42 + 0.52 * (1 - u * 0.5);
+            const grad = makeWaveGradient(p, alpha);
+            drawGlowingStrand(upperPts, grad, palette[p % palette.length], lineSizePx, alpha, p === 0 && glowOn ? 0.35 : 0);
+            if (p * 2 + 1 < lineCount) {
+              drawGlowingStrand(lowerPts, grad, palette[p % palette.length], lineSizePx, alpha, p === 0 && glowOn ? 0.35 : 0);
+            }
+          }
+        }
+
+        ctx.restore();
         break;
       }
 
